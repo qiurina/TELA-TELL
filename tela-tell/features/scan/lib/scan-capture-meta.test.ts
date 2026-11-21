@@ -106,4 +106,42 @@ describe('buildCaptureMeta', () => {
     expect(meta.captureType).toBe('system_camera');
     expect(meta.sharpnessCheck).toBe('overridden');
   });
+
+  it('persists a defensive copy of the confirmation-gated Model 1 evidence', () => {
+    const eligibility = {
+      candidateId: 'candidate', modelVersion: 'gate-v1', modelSha256: 'abc',
+      nonFabricMax: 0.1, fabricMin: 0.7, captureCount: 3,
+      captures: [{ capture: 1, score: 0.8, route: 'fabric' as const }],
+      route: 'fabric' as const, reason: 'model_scores' as const,
+      inferenceMs: 12, totalMs: 20, researchOnly: true as const,
+      lensConfirmed: true, model1Approved: true, model1Evaluated: true,
+      workflow: 'verified_200x_model1' as const, userConfirmedModel2: true,
+    };
+    const meta = buildCaptureMeta(
+      { captureType: 'live_camera', clipOnLens: true, sharpness: 500, sharpnessCheck: 'passed', eligibility },
+      run,
+    );
+    expect(meta.eligibility).toEqual(eligibility);
+    expect(meta.eligibility).not.toBe(eligibility);
+    expect(meta.eligibility?.captures).not.toBe(eligibility.captures);
+  });
+
+  it('persists the legacy path as unverified rather than Model 1-approved', () => {
+    const eligibility = {
+      candidateId: 'candidate', modelVersion: 'gate-v1', modelSha256: 'abc',
+      nonFabricMax: 0.1, fabricMin: 0.7, captureCount: 1, captures: [],
+      route: 'uncertain' as const, reason: 'capture_domain' as const,
+      inferenceMs: 0, totalMs: 0, researchOnly: true as const,
+      lensConfirmed: false, model1Approved: false, model1Evaluated: false,
+      workflow: 'legacy_user_confirmed' as const, userConfirmedModel2: true,
+    };
+    const meta = buildCaptureMeta(
+      { captureType: 'gallery', sharpness: 300, sharpnessCheck: 'passed', eligibility },
+      { burstCount: 1, inferenceMs: 20, totalMs: 100 },
+    );
+    expect(meta.clipOnLens).toBeUndefined();
+    expect(meta.eligibility).toEqual(eligibility);
+    expect(meta.eligibility?.model1Evaluated).toBe(false);
+    expect(meta.eligibility?.workflow).toBe('legacy_user_confirmed');
+  });
 });

@@ -1,5 +1,6 @@
 import type {
   CaptureType,
+  ScanEligibilityMeta,
   ScanCaptureMeta,
   SharpnessCheckStatus,
 } from '@/data/scans/mock-data';
@@ -14,6 +15,7 @@ export type CaptureInput = {
   sharpnessPerPhoto?: (number | null)[];
   sharpnessCheck: SharpnessCheckStatus;
   lighting?: LightingAssessment;
+  eligibility?: ScanEligibilityMeta;
 };
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
@@ -38,6 +40,12 @@ export function buildCaptureMeta(
       ? {
           perPhoto: capture.lighting.perPhoto.map(roundLightingReading),
           warnings: [...capture.lighting.warnings],
+        }
+      : undefined,
+    eligibility: capture.eligibility
+      ? {
+          ...capture.eligibility,
+          captures: capture.eligibility.captures.map((item) => ({ ...item })),
         }
       : undefined,
   };

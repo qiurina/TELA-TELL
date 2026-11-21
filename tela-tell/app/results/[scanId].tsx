@@ -19,7 +19,6 @@ import { BrandColors } from '@/constants/brand';
 import { deleteScan, isScanFavorite, setScanFavorite } from '@/db/scans';
 import { useScanResult } from '@/features/results/hooks/use-scan-result';
 import { getSyntheticHealthRisk } from '@/data/fabrics/synthetic-health-risk';
-import { getFiberBadge } from '@/features/results/lib/fiber-badge';
 import { getFabricReference } from '@/data/fabrics/fabric-references';
 import { assessScanReliability } from '@/data/scans/scan-confidence';
 import {
@@ -28,6 +27,7 @@ import {
 } from '@/features/results/lib/scan-result-headline';
 import { evaluateDeclaredLabel } from '@/features/scan/lib/declared-label';
 import { requestFreshScan } from '@/features/scan/lib/scan-fresh';
+import { getPrimaryFiberResult } from '@/features/results/lib/primary-fiber-result';
 
 export default function ResultsScreen() {
   const { scanId } = useLocalSearchParams<{ scanId: string | string[] }>();
@@ -163,11 +163,14 @@ export default function ResultsScreen() {
     ? null
     : getSyntheticHealthRisk(result.dominantFabric, result.compositions ?? []);
 
-  const fiberBadge = getFiberBadge(result.dominantFabric, result.compositions, isUnsure);
-
   const headline = isUnsure
     ? getUnsureHeadline(result.compositions ?? [])
     : getScanResultHeadline(result.dominantFabric, result.compositions ?? []);
+
+  const primaryFiberResult = getPrimaryFiberResult(
+    result.dominantFabric,
+    result.compositions,
+  );
 
   return (
     <View style={styles.root}>
@@ -198,11 +201,11 @@ export default function ResultsScreen() {
         <FabricPhotoPreview
           imageUri={capturedPhotoUri}
           scanCaption="Your scan"
-          detectedFabric={headline.title}
-          detectedSubtitle={headline.subtitle}
+          primaryClassification={primaryFiberResult?.classification}
+          predictedFiber={primaryFiberResult?.fiber}
+          predictionConfidence={primaryFiberResult?.confidence}
           referenceImage={primaryReference?.image}
           referenceTitle={primaryReference?.title}
-          fiberBadge={fiberBadge}
         />
 
         <ScanConfidenceBanner

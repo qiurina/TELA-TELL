@@ -7,6 +7,7 @@ import {
   Camera,
   ChevronRight,
   ImagePlus,
+  Microscope,
   Plus,
   Settings,
   Tag,
@@ -28,6 +29,9 @@ type FloatingCaptureBarProps = {
   onUpload: () => void;
   onTryAnother: () => void;
   isAnalyzing?: boolean;
+  showLensToggle?: boolean;
+  lensConfirmed?: boolean;
+  onToggleLens?: () => void;
 };
 
 export function FloatingCaptureBar({
@@ -36,6 +40,9 @@ export function FloatingCaptureBar({
   onUpload,
   onTryAnother,
   isAnalyzing,
+  showLensToggle = false,
+  lensConfirmed = false,
+  onToggleLens,
 }: FloatingCaptureBarProps) {
   return (
     <View style={styles.controlsRow}>
@@ -76,7 +83,29 @@ export function FloatingCaptureBar({
         </LinearGradient>
       </Pressable>
 
-      {hasPreview ? (
+      {showLensToggle ? (
+        <Pressable
+          style={({ pressed }) => [
+            styles.sideButton,
+            styles.lensButton,
+            lensConfirmed && styles.lensButtonActive,
+            pressed && styles.pressed,
+            isAnalyzing && styles.disabled,
+          ]}
+          onPress={onToggleLens}
+          disabled={isAnalyzing}
+          accessibilityRole="switch"
+          accessibilityLabel={`200× lens ${lensConfirmed ? 'on' : 'off'}`}
+          accessibilityHint={
+            lensConfirmed
+              ? 'Turns off the lens confirmation'
+              : 'Opens the lens confirmation'
+          }
+          accessibilityState={{ checked: lensConfirmed, disabled: Boolean(isAnalyzing) }}>
+          <Microscope size={20} color={BrandColors.white} strokeWidth={2.2} />
+          <Text style={styles.lensButtonText}>200×</Text>
+        </Pressable>
+      ) : hasPreview ? (
         <Pressable
           style={({ pressed }) => [
             styles.sideButton,
@@ -144,8 +173,7 @@ function DetailActionRow({
         style={[
           styles.detailRowValue,
           isSet ? styles.detailRowValueSet : styles.detailRowValueEmpty,
-        ]}
-        numberOfLines={1}>
+        ]}>
         {value}
       </Text>
       <ChevronRight size={16} color={BrandColors.textMuted} strokeWidth={2.25} />
@@ -211,27 +239,27 @@ export function ScanDetailsPanel({
           <View style={styles.sheetHeader}>
             <View style={styles.accordionTriggerText}>
               <View style={styles.accordionTitleRow}>
-                <Text style={styles.detailsTitle}>Add details</Text>
+              <Text style={styles.detailsTitle}>Add Details</Text>
                 <View style={styles.optionalPill}>
                   <Text style={styles.optionalPillText}>Optional</Text>
                 </View>
               </View>
-              <Text style={styles.accordionHint}>Stated label, preferences</Text>
+              <Text style={styles.accordionHint}>Seller&apos;s stated label, preferences</Text>
             </View>
           </View>
 
           <View style={styles.detailRowsBlock}>
             <DetailActionRow
               icon={<Tag size={16} color={BrandColors.primary} strokeWidth={2.25} />}
-              label="Stated label"
+              label="Seller's Stated Label"
               value={hasSellerLabel ? trimmedLabel : 'Not set'}
               isSet={hasSellerLabel}
               onPress={onAddLabel}
               disabled={isAnalyzing}
               accessibilityLabel={
                 hasSellerLabel
-                  ? `Stated label, ${trimmedLabel}. Update`
-                  : 'Stated label, not set. Add'
+                  ? `Seller's stated label, ${trimmedLabel}. Update`
+                  : "Seller's stated label, not set. Add"
               }
             />
 
@@ -264,17 +292,17 @@ export function ScanDetailsPanel({
             </View>
             <View style={styles.accordionTriggerText}>
               <View style={styles.accordionTitleRow}>
-                <Text style={styles.detailsTitle}>Add details</Text>
+                <Text style={styles.detailsTitle}>Add Details</Text>
                 <View style={styles.optionalPill}>
                   <Text style={styles.optionalPillText}>Optional</Text>
                 </View>
               </View>
               <Text style={styles.accordionHint} numberOfLines={1}>
                 {expanded
-                  ? 'Stated label, preferences'
+                  ? "Seller's stated label, preferences"
                   : hasAnyDetails
                     ? summaryParts.join(' · ')
-                    : 'Stated label, preferences'}
+                    : "Seller's stated label, preferences"}
               </Text>
             </View>
           </Pressable>
@@ -283,15 +311,15 @@ export function ScanDetailsPanel({
             <View style={styles.detailRowsBlock}>
               <DetailActionRow
                 icon={<Tag size={16} color={BrandColors.primary} strokeWidth={2.25} />}
-                label="Stated label"
+                label="Seller's Stated Label"
                 value={hasSellerLabel ? trimmedLabel : 'Not set'}
                 isSet={hasSellerLabel}
                 onPress={onAddLabel}
                 disabled={isAnalyzing}
                 accessibilityLabel={
                   hasSellerLabel
-                    ? `Stated label, ${trimmedLabel}. Update`
-                    : 'Stated label, not set. Add'
+                    ? `Seller's stated label, ${trimmedLabel}. Update`
+                    : "Seller's stated label, not set. Add"
                 }
               />
 
@@ -337,6 +365,19 @@ const styles = StyleSheet.create({
   sideButtonPlaceholder: {
     width: 48,
     height: 48,
+  },
+  lensButton: {
+    gap: 1,
+  },
+  lensButtonActive: {
+    backgroundColor: BrandColors.primary,
+    borderColor: 'rgba(255,255,255,0.72)',
+  },
+  lensButtonText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 9,
+    lineHeight: 11,
+    color: BrandColors.white,
   },
   shutterOuter: {
     width: 76,
@@ -471,8 +512,10 @@ const styles = StyleSheet.create({
   },
   detailRowValue: {
     flex: 1,
+    flexShrink: 1,
     fontFamily: Fonts.regular,
     fontSize: 12,
+    lineHeight: 17,
     textAlign: 'right',
   },
   detailRowValueEmpty: {

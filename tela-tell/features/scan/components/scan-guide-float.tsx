@@ -5,6 +5,7 @@ import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
 
 const QUALITY_CHECKLIST = [
+  'Attach and align the TELA-TELL 200× lens',
   'Lay fabric flat',
   'Fill the frame',
   'Even lighting',
@@ -27,6 +28,7 @@ export function ScanGuideFloat({ visible, onDismiss, onShow, topOffset = 12 }: S
         <Pressable
           style={[styles.infoButton, { top: topOffset }]}
           onPress={onShow}
+          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Show scan quality checklist">
           <Info size={16} color={BrandColors.white} strokeWidth={2.5} />

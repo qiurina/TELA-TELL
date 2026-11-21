@@ -14,11 +14,9 @@ import {
 } from 'react-native';
 
 import { InfoSheet } from '@/components/ui/info-sheet';
-import { ChevronRight, Info, Leaf, ScanLine, ShieldAlert } from '@/components/ui/lucide-icons';
+import { Info, ScanLine } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
-import { STATUS_COLORS } from '@/constants/status-colors';
-import type { FiberBadge } from '@/features/results/lib/fiber-badge';
 
 const SLIDE_HEIGHT = 320;
 
@@ -26,29 +24,36 @@ type FabricPhotoPreviewProps = {
   imageUri?: string | null;
   detectedFabric?: string;
   detectedSubtitle?: string;
+  primaryClassification?: 'Synthetic' | 'Not Synthetic';
+  predictedFiber?: string;
+  predictionConfidence?: number;
   referenceImage?: ImageSourcePropType | null;
   referenceTitle?: string;
   scanCaption?: string;
-  fiberBadge?: FiberBadge | null;
 };
 
 export function FabricPhotoPreview({
   imageUri,
   detectedFabric,
   detectedSubtitle,
+  primaryClassification,
+  predictedFiber,
+  predictionConfidence,
   referenceImage,
   referenceTitle,
   scanCaption,
-  fiberBadge,
 }: FabricPhotoPreviewProps) {
   const [slideWidth, setSlideWidth] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [showBadgeInfo, setShowBadgeInfo] = useState(false);
-  const badgeColors = fiberBadge ? STATUS_COLORS[fiberBadge.tone] : null;
-
-  const showDetection = Boolean(detectedFabric?.trim());
-  const detectedLabel = detectedFabric?.trim() ?? '';
+  const [showClassificationInfo, setShowClassificationInfo] = useState(false);
+  const detectedLabel = primaryClassification ?? detectedFabric?.trim() ?? '';
+  const showDetection = Boolean(detectedLabel);
   const subtitle = detectedSubtitle?.trim() ?? '';
+  const fiberLabel = predictedFiber?.trim() ?? '';
+  const confidenceLabel =
+    typeof predictionConfidence === 'number'
+      ? `${Math.round(predictionConfidence)}% confidence score`
+      : '';
   const hasReference = Boolean(referenceImage);
   const canSwipe = hasReference && slideWidth > 0;
   const referenceLabel = referenceTitle
@@ -89,33 +94,31 @@ export function FabricPhotoPreview({
       {showFooter ? (
         <LinearGradient colors={['transparent', 'rgba(0,0,0,0.78)']} style={styles.footerGradient}>
           {footerCaption ? <Text style={styles.slideCaption}>{footerCaption}</Text> : null}
-          {showDetection ? <Text style={styles.detectedLabel}>{detectedLabel}</Text> : null}
-          {showDetection && subtitle ? (
-            <Text style={styles.detectedSubtitle}>{subtitle}</Text>
+          {showDetection ? (
+            <View style={styles.classificationRow}>
+              <Text style={styles.detectedLabel}>{detectedLabel}</Text>
+              {primaryClassification && fiberLabel ? (
+                <Pressable
+                  onPress={() => setShowClassificationInfo(true)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="About the classification"
+                  style={({ pressed }) => [
+                    styles.infoButton,
+                    pressed && styles.infoButtonPressed,
+                  ]}>
+                  <Info size={16} color={BrandColors.white} strokeWidth={2.25} />
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
-          {fiberBadge && badgeColors ? (
-            <Pressable
-              onPress={() => setShowBadgeInfo(true)}
-              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel={`${fiberBadge.label}. This is a model prediction. Tap for details.`}
-              style={({ pressed }) => [
-                styles.fiberBadge,
-                { backgroundColor: badgeColors.pill, borderColor: badgeColors.border },
-                pressed && styles.fiberBadgePressed,
-              ]}>
-              {fiberBadge.kind === 'likely' ? (
-                <ShieldAlert size={13} color={badgeColors.accent} strokeWidth={2.5} />
-              ) : fiberBadge.kind === 'not_synthetic' ? (
-                <Leaf size={13} color={badgeColors.accent} strokeWidth={2.5} />
-              ) : (
-                <Info size={13} color={badgeColors.accent} strokeWidth={2.5} />
-              )}
-              <Text style={[styles.fiberBadgeText, { color: badgeColors.accent }]} numberOfLines={2}>
-                {fiberBadge.label}
-              </Text>
-              <ChevronRight size={13} color={badgeColors.accent} strokeWidth={2.5} />
-            </Pressable>
+          {fiberLabel ? (
+            <Text style={styles.fiberPrediction}>Fiber prediction: {fiberLabel}</Text>
+          ) : null}
+          {confidenceLabel ? (
+            <Text style={styles.detectedSubtitle}>{confidenceLabel}</Text>
+          ) : showDetection && subtitle ? (
+            <Text style={styles.detectedSubtitle}>{subtitle}</Text>
           ) : null}
         </LinearGradient>
       ) : null}
@@ -131,7 +134,12 @@ export function FabricPhotoPreview({
       <LinearGradient colors={['transparent', 'rgba(0,0,0,0.78)']} style={styles.footerGradient}>
         <Text style={styles.slideCaption}>{referenceLabel}</Text>
         {showDetection ? <Text style={styles.detectedLabel}>{detectedLabel}</Text> : null}
-        {showDetection && subtitle ? (
+        {fiberLabel ? (
+          <Text style={styles.fiberPrediction}>Fiber prediction: {fiberLabel}</Text>
+        ) : null}
+        {confidenceLabel ? (
+          <Text style={styles.detectedSubtitle}>{confidenceLabel}</Text>
+        ) : showDetection && subtitle ? (
           <Text style={styles.detectedSubtitle}>{subtitle}</Text>
         ) : null}
       </LinearGradient>
@@ -162,20 +170,13 @@ export function FabricPhotoPreview({
         </View>
       ) : null}
 
-      {fiberBadge ? (
+      {primaryClassification && fiberLabel ? (
         <InfoSheet
-          visible={showBadgeInfo}
-          title={fiberBadge.infoTitle}
-          message={fiberBadge.infoMessage}
-          icon={
-            fiberBadge.kind === 'likely'
-              ? ShieldAlert
-              : fiberBadge.kind === 'not_synthetic'
-                ? Leaf
-                : Info
-          }
-          tone={fiberBadge.tone}
-          onClose={() => setShowBadgeInfo(false)}
+          visible={showClassificationInfo}
+          title="About this classification"
+          message={`The top fiber prediction is ${fiberLabel}, which is classified as ${primaryClassification.toLowerCase()}. The confidence score is not a measurement of fiber composition.`}
+          icon={Info}
+          onClose={() => setShowClassificationInfo(false)}
         />
       ) : null}
     </View>
@@ -248,10 +249,35 @@ const styles = StyleSheet.create({
   },
   detectedLabel: {
     fontFamily: Fonts.bold,
-    fontSize: 20,
+    fontSize: 23,
     color: BrandColors.white,
-    lineHeight: 26,
+    lineHeight: 29,
     letterSpacing: -0.2,
+  },
+  classificationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  infoButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  infoButtonPressed: {
+    opacity: 0.72,
+  },
+  fiberPrediction: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 14,
+    color: BrandColors.white,
+    lineHeight: 20,
+    marginTop: 5,
   },
   detectedSubtitle: {
     fontFamily: Fonts.medium,
@@ -259,29 +285,6 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.88)',
     lineHeight: 18,
     marginTop: 3,
-  },
-  fiberBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    marginTop: 8,
-    maxWidth: '100%',
-    minHeight: 28,
-    borderRadius: 999,
-    paddingLeft: 10,
-    paddingRight: 8,
-    paddingVertical: 5,
-    borderWidth: 1,
-  },
-  fiberBadgePressed: {
-    opacity: 0.8,
-  },
-  fiberBadgeText: {
-    flexShrink: 1,
-    fontFamily: Fonts.semiBold,
-    fontSize: 12,
-    lineHeight: 16,
   },
   dots: {
     position: 'absolute',

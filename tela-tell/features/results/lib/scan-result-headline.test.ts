@@ -24,9 +24,9 @@ describe('getUnsureHeadline', () => {
 });
 
 describe('getScanResultHeadline', () => {
-  it('still names the most likely fiber for a normal scan', () => {
+  it('names the top fiber prediction for a normal scan', () => {
     expect(getScanResultHeadline('Cotton', [{ material: 'Cotton', percentage: 82 }])).toEqual({
-      title: 'Likely Cotton',
+      title: 'Top Prediction: Cotton',
       subtitle: '82% confidence',
     });
   });

@@ -51,7 +51,7 @@ export default function HomeScreen() {
         end={{ x: 1, y: 1 }}
       />
 
-      <View style={[styles.page, { paddingTop: insets.top + 16 }]}>
+      <View style={[styles.page, { paddingTop: insets.top + 4 }]}>
         <View style={styles.topRow}>
           <Text style={styles.brand}>Tela-Tell</Text>
         </View>

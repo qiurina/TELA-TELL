@@ -1,0 +1,33 @@
+# Dependencies and local tooling
+node_modules/
+.expo/
+.expo-web-test/
+.vscode/
+.venv*/
+*.log
+*.tsbuildinfo
+
+# Generated output and native caches
+dist/
+web-build/
+coverage/
+build/
+.gradle/
+.kotlin/
+.cxx/
+*.apk
+*.aab
+
+# EAS regenerates native projects from app.json and its config plugins.
+android/
+ios/
+
+# Development-only material
+docs/
+**/*.test.ts
+**/*.test.tsx
+**/__tests__/
+
+# Local environment files
+.env*.local
+

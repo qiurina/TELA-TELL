@@ -61,7 +61,7 @@ describe('shedding explainer page', () => {
 
   it('says what the estimate means, including that confidence is not fiber content', () => {
     const means = text('What the estimate means');
-    expect(means).toMatch(/shedding estimate follows it\. The prediction may be wrong/);
+    expect(means).toMatch(/shedding estimate follows the app's top fiber prediction\. The prediction may be wrong/);
     expect(means).toMatch(/confidence percentage shows how sure the app is about its prediction\. It does not show how much of that fiber is in the garment/);
     expect(means).toMatch(/cannot see or measure how many tiny fibers your garment releases/);
     expect(means).toMatch(/lab tests of particular fabrics and washes/);

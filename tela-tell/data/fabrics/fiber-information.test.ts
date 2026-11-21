@@ -53,7 +53,7 @@ describe('Results information card for natural and other non-rated fibers', () =
     const [means, keep] = FIBER_INFORMATION_SHEET;
     expect(means.heading).toBe('What this means');
     expect(means.body).toBe(
-      'This information is based on the fiber the app predicts is most likely, which may be wrong. The app cannot detect or measure microplastics or the fibers your garment releases.',
+      "This information is based on the app's top fiber prediction, which may be wrong. The app cannot detect or measure microplastics or the fibers your garment releases.",
     );
     expect(keep.heading).toBe('Keep in mind');
     expect(keep.body).toMatch(/A blend can release plastic fibers even if it is mostly natural/);

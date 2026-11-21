@@ -18,7 +18,7 @@ export function buildSensitivityMessage(matches: SupportedFabric[], topFiber: Su
   const others = matches.filter((fiber) => fiber !== topFiber);
   const plural = others.length > 1;
   if (topFiber && matches.includes(topFiber)) {
-    const lead = `This scan's most likely fiber, ${topFiber}, is on your sensitivity list.`;
+    const lead = `This scan's top-predicted fiber, ${topFiber}, is on your sensitivity list.`;
     return others.length > 0
       ? `${lead} ${listNames(others)} also ${plural ? 'appear' : 'appears'} among its predictions and ${plural ? 'are' : 'is'} on your list.`
       : lead;

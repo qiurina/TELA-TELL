@@ -11,7 +11,7 @@ describe('getFiberBadge', () => {
       ],
       false,
     );
-    expect(badge?.label).toBe('Likely not synthetic: Abaca');
+    expect(badge?.label).toBe('Top prediction: Abaca (not synthetic)');
   });
 
   it('names a synthetic with a clear share as "Other prediction", not as the result', () => {
@@ -53,7 +53,7 @@ describe('getFiberBadge', () => {
     expect(below?.kind).toBe('not_synthetic');
   });
 
-  it('lists two synthetics, most likely first, and shortens longer lists', () => {
+  it('lists two synthetics with the top prediction first and shortens longer lists', () => {
     const two = getFiberBadge(
       'Cotton',
       [
@@ -79,7 +79,7 @@ describe('getFiberBadge', () => {
     expect(three?.fibers).toHaveLength(3);
   });
 
-  it('says "Likely synthetic" with the fiber name when the top fiber is synthetic', () => {
+  it('labels the top prediction as synthetic when appropriate', () => {
     const badge = getFiberBadge(
       'Polyester',
       [
@@ -90,7 +90,7 @@ describe('getFiberBadge', () => {
       false,
     );
     expect(badge?.kind).toBe('likely');
-    expect(badge?.label).toBe('Likely synthetic: Polyester');
+    expect(badge?.label).toBe('Top prediction: Polyester (synthetic)');
     expect(badge?.tone).toBe('caution');
   });
 
@@ -110,9 +110,9 @@ describe('getFiberBadge', () => {
     ).toBeNull();
   });
 
-  it('calls a non-synthetic top fiber "likely not synthetic" without claiming the fabric has none', () => {
+  it('labels a non-synthetic top prediction without claiming the fabric has no synthetics', () => {
     const wool = getFiberBadge('Wool', [{ material: 'Wool', percentage: 95 }], false);
-    expect(wool).toMatchObject({ kind: 'not_synthetic', label: 'Likely not synthetic: Wool', tone: 'good' });
+    expect(wool).toMatchObject({ kind: 'not_synthetic', label: 'Top prediction: Wool (not synthetic)', tone: 'good' });
     expect(wool?.infoMessage).toMatch(/can't rule out synthetic fibers blended in/);
 
     expect(getFiberBadge('Rayon', [{ material: 'Rayon', percentage: 90 }], false)?.kind).toBe('not_synthetic');

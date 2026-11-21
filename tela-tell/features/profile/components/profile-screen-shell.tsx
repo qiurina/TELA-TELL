@@ -52,7 +52,7 @@ export function ProfileScreenShell({
         end={{ x: 1, y: 1 }}
       />
 
-      <View style={[styles.page, { paddingTop: insets.top + 12 }]}>
+      <View style={[styles.page, { paddingTop: insets.top }]}>
         <View style={styles.titleBlock}>
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

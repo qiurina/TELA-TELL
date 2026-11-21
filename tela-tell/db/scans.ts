@@ -41,6 +41,8 @@ type ScanRow = {
   compositionsJson: string | null;
   resultSellerLabel: string | null;
   resultCaptureType: string | null;
+  resultEligibilityWorkflow: string | null;
+  resultModel1Approved: number | null;
   isFavorite?: number | null;
   deletedAt?: string | null;
 };
@@ -56,7 +58,9 @@ const SCAN_LIST_COLUMNS = `scan_ID, dominantFabric, confidence, scannedAt, scann
                 mislabelDetected, isFavorite, deletedAt,
                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.compositions') END AS compositionsJson,
                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.sellerLabel') END AS resultSellerLabel,
-                CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.captureType') END AS resultCaptureType`;
+                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.captureType') END AS resultCaptureType,
+                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.eligibility.workflow') END AS resultEligibilityWorkflow,
+                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.eligibility.model1Approved') END AS resultModel1Approved`;
 
 export type ScanListQuery = {
   page?: number;
@@ -444,6 +448,12 @@ function rowToPreview(row: ScanRow, retentionDays = 30): RecentScanPreview {
     unsureReason,
     closestCandidates,
     captureType: isCaptureType(row.resultCaptureType) ? row.resultCaptureType : null,
+    materialCheckStatus:
+      row.resultEligibilityWorkflow === 'verified_200x_model1' && row.resultModel1Approved === 1
+        ? 'prototype_fabric'
+        : row.resultEligibilityWorkflow
+          ? 'unverified'
+          : 'unavailable',
     sellerLabel: row.sellerLabel ?? undefined,
     image: row.imageUri ? { uri: row.imageUri } : SCAN_THUMBNAIL,
     isFavorite: row.isFavorite === 1,

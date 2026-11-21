@@ -150,8 +150,6 @@ export function FiberProfileContent({
   const [activeTab, setActiveTab] = useState<ProfileTab>('look');
   const [referenceOpen, setReferenceOpen] = useState(false);
   const [limitsOpen, setLimitsOpen] = useState(false);
-  const [viewportHeight, setViewportHeight] = useState(0);
-  const [tabsHeight, setTabsHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   const scrollOffset = useRef(0);
   const identityBottom = useRef(0);
@@ -204,7 +202,6 @@ export function FiberProfileContent({
         stickyHeaderIndices={[1]}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
         onScroll={(event) => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
           reportIdentityVisibility(scrollOffset.current);
@@ -243,14 +240,11 @@ export function FiberProfileContent({
           </View>
         </View>
 
-        <View style={styles.tabsSurface} onLayout={(event) => setTabsHeight(event.nativeEvent.layout.height)}>
+        <View style={styles.tabsSurface}>
           <ProfileTabs active={activeTab} onSelect={selectTab} />
         </View>
 
-        <View style={[
-          styles.tabBody,
-          { minHeight: Math.max(0, viewportHeight - tabsHeight), paddingBottom: insets.bottom + 40 },
-        ]}>
+        <View style={[styles.tabBody, { paddingBottom: Math.max(insets.bottom + 12, 28) }]}>
           {activeTab === 'about' ? (
             <View style={[styles.textCard, faintCardShadow()]}>
               <IconBlock icon={Layers} title="What it is">

@@ -33,7 +33,7 @@ export function getScanResultHeadline(
   const entry = items.find((item) => resolveFabricAlias(item.material) === fabric) ?? ranked[0];
 
   return {
-    title: `Likely ${fabric}`,
+    title: `Top Prediction: ${fabric}`,
     subtitle: entry ? `${entry.percentage}% confidence` : undefined,
   };
 }

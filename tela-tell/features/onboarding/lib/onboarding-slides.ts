@@ -38,7 +38,7 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
     key: 'welcome',
     image: require('@/assets/images/knowfabric.png'),
     title: 'Know your fabric before you buy it',
-    body: 'TELA-TELL looks at a close-up photo of a fabric and tells you which fiber it most likely is. Made for ukay-ukay and tiangge shopping.',
+    body: 'TELA-TELL looks at a close-up photo and shows its top fiber prediction. Made for ukay-ukay and tiangge shopping.',
   },
   {
     key: 'contents',
@@ -98,7 +98,7 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
       {
         icon: CircleCheck,
         title: 'Top 3 matches',
-        text: 'You get the three most likely fibers, each with a confidence percentage.',
+        text: 'You get the top three fiber predictions, each with a confidence percentage.',
       },
       {
         icon: TriangleAlert,

@@ -18,7 +18,7 @@ export default function FabricsScreen() {
         end={{ x: 1, y: 1 }}
       />
 
-      <View style={[styles.page, { paddingTop: insets.top + 16 }]}>
+      <View style={[styles.page, { paddingTop: insets.top + 4 }]}>
         <View style={styles.topRow}>
           <View style={styles.headerText}>
             <Text style={styles.title}>Fiber guide</Text>

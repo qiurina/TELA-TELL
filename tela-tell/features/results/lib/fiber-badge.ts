@@ -44,7 +44,7 @@ export function getFiberBadge(
   if (top && getFabricCategory(top) === 'Synthetic') {
     return {
       kind: 'likely',
-      label: `Likely synthetic: ${top}`,
+      label: `Top prediction: ${top} (synthetic)`,
       fibers: [top],
       tone: 'caution',
       infoTitle: 'Top fiber prediction',
@@ -63,7 +63,7 @@ export function getFiberBadge(
     }
     return {
       kind: 'not_synthetic',
-      label: `Likely not synthetic: ${top}`,
+      label: `Top prediction: ${top} (not synthetic)`,
       fibers: [top],
       tone: 'good',
       infoTitle: 'Top fiber prediction',

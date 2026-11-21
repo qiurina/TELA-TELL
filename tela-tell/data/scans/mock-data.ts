@@ -5,6 +5,10 @@ import type { UnsureReason } from '@/data/scans/scan-confidence';
 import type { FiberBadge } from '@/features/results/lib/fiber-badge';
 import type { DeclaredLabelStatus } from '@/features/scan/lib/declared-label';
 import type { LightingReading, LightingWarning } from '@/features/scan/lib/ml/lighting';
+import type {
+  EligibilityWorkflow,
+  MaterialEligibilityResult,
+} from '@/features/scan/lib/ml/model1/types';
 
 export type FabricComposition = {
   material: string;
@@ -52,6 +56,16 @@ export type CaptureType = 'live_camera' | 'system_camera' | 'gallery';
 
 export type SharpnessCheckStatus = 'passed' | 'overridden' | 'unchecked';
 
+export type ScanEligibilityMeta = MaterialEligibilityResult & {
+  lensConfirmed: boolean;
+  model1Approved: boolean;
+  model1Evaluated: boolean;
+  workflow: EligibilityWorkflow;
+  userConfirmedModel2: boolean;
+};
+
+export type MaterialCheckStatus = 'prototype_fabric' | 'unverified' | 'unavailable';
+
 export type ScanCaptureMeta = {
   captureType: CaptureType;
   clipOnLens?: boolean;
@@ -66,6 +80,7 @@ export type ScanCaptureMeta = {
     perPhoto: (LightingReading | null)[];
     warnings: LightingWarning[];
   };
+  eligibility?: ScanEligibilityMeta;
 };
 
 export type ConstructionKind = 'knit' | 'woven' | 'other' | 'unknown';
@@ -120,6 +135,7 @@ export type RecentScanPreview = {
   unsureReason?: UnsureReason | null;
   closestCandidates?: { material: string; percentage: number }[];
   captureType?: CaptureType | null;
+  materialCheckStatus?: MaterialCheckStatus;
   sellerLabel?: string;
   image: ImageSourcePropType;
   isFavorite?: boolean;

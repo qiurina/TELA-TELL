@@ -127,7 +127,7 @@ export default function AboutScreen() {
         icon={<Leaf size={20} color="#16a34a" strokeWidth={2} />}
         iconBackground="#f0fdf4"
         title="How it works"
-        body="Take a photo of the fabric with your camera, or upload one you already have. The app predicts the most likely fabric types from the photo, then shows research-based eco tips and flags labels that may not match."
+        body="Take a photo of the fabric with your camera, or upload one you already have. The app shows its top-ranked fabric predictions, then provides research-based eco tips and flags labels that may not match."
       />
       <AboutSection
         icon={<Shield size={20} color="#2563eb" strokeWidth={2} />}

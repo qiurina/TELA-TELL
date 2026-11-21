@@ -9,7 +9,7 @@ describe('sensitivity reminder', () => {
       { material: 'Cotton', percentage: 15 },
     ])!;
     expect(alert.conflictDetected).toBe(true);
-    expect(alert.message).toBe("This scan's most likely fiber, Wool, is on your sensitivity list.");
+    expect(alert.message).toBe("This scan's top-predicted fiber, Wool, is on your sensitivity list.");
     expect(alert.message).not.toMatch(/\d|%|contains/i);
   });
 
@@ -25,7 +25,7 @@ describe('sensitivity reminder', () => {
 
   it('handles several matches, with and without the top fiber', () => {
     expect(buildSensitivityMessage(['Wool', 'Nylon'], 'Wool')).toBe(
-      "This scan's most likely fiber, Wool, is on your sensitivity list. Nylon also appears among its predictions and is on your list.",
+      "This scan's top-predicted fiber, Wool, is on your sensitivity list. Nylon also appears among its predictions and is on your list.",
     );
     expect(buildSensitivityMessage(['Nylon', 'Polyester'], 'Cotton')).toBe(
       "Nylon and Polyester appear among this scan's predictions and are on your sensitivity list.",

@@ -163,6 +163,41 @@ describe('getScansPage pagination', () => {
     expect(secondNewest.composition).toBe('Polyester 80% · Spandex 20%');
   });
 
+  it('preserves material-check provenance in history previews', async () => {
+    insertScan({
+      id: 'approved-check',
+      createdAt: minutesAfterBase(2),
+      resultJson: JSON.stringify({
+        dominantFabric: 'Cotton',
+        compositions: [{ material: 'Cotton', percentage: 100 }],
+        capture: {
+          captureType: 'live_camera',
+          eligibility: { workflow: 'verified_200x_model1', model1Approved: true },
+        },
+      }),
+    });
+    insertScan({
+      id: 'unverified-check',
+      createdAt: minutesAfterBase(3),
+      resultJson: JSON.stringify({
+        dominantFabric: 'Cotton',
+        compositions: [{ material: 'Cotton', percentage: 100 }],
+        capture: {
+          captureType: 'gallery',
+          eligibility: { workflow: 'legacy_user_confirmed', model1Approved: false },
+        },
+      }),
+    });
+
+    const page = await getScansPage({ page: 1 });
+    expect(page.items.find((item) => item.id === 'approved-check')?.materialCheckStatus).toBe(
+      'prototype_fabric',
+    );
+    expect(page.items.find((item) => item.id === 'unverified-check')?.materialCheckStatus).toBe(
+      'unverified',
+    );
+  });
+
   it('keeps listing when one row has malformed resultJson', async () => {
     seedTwentyFiveScans();
     insertScan({ id: 'scan_bad', createdAt: minutesAfterBase(100), resultJson: 'not json {' });

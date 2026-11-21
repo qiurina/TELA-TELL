@@ -1,0 +1,29 @@
+{
+  "researchOnly": true,
+  "deploymentApproved": false,
+  "candidateId": "model1_v3_final_candidate_20261113",
+  "modelSha256": "ed9474d3afcfae946d8ed9ca5d4cbef32d5f796b70b77a14c0275a9cad1be521",
+  "input": {
+    "shape": [1, 320, 320, 3],
+    "dtype": "float32",
+    "externalRange": [0, 255],
+    "geometry": "center_square_crop_then_bilinear_resize_with_antialias",
+    "postResize": "clip_0_255_cast_uint8_then_cast_float32",
+    "modelInternalScaling": "multiply by 1/255 and clip to [0,1]"
+  },
+  "androidRuntimeParity": {
+    "implementation": "react-native-nitro-image native filtered resize",
+    "status": "requires physical-device golden-image comparison with the frozen TensorFlow antialiased bilinear reference before any deployment claim"
+  },
+  "thresholds": {
+    "nonFabricMax": 0.1,
+    "fabricMin": 0.7
+  },
+  "routing": {
+    "captureCount": 3,
+    "fabric": "all three capture scores >= 0.70",
+    "nonFabric": "all three capture scores <= 0.10",
+    "uncertain": "any disagreement, intermediate score, missing capture, unverified lens, or failed/overridden quality check",
+    "model2": "explicit user confirmation is required after an all-Fabric result"
+  }
+}

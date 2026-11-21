@@ -35,7 +35,9 @@ export function CompositionCard({ compositions }: CompositionCardProps) {
       />
 
       <View style={styles.headerRow}>
-        <Text style={styles.sectionLabel}>MOST LIKELY FIBERS</Text>
+        <View style={styles.headerCopy}>
+          <Text style={styles.sectionLabel}>PREDICTION RESULTS</Text>
+        </View>
         <InfoButton
           onPress={() => setShowDisclaimer(true)}
           accessibilityLabel="About these percentages"
@@ -92,9 +94,13 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 10,
+  },
+  headerCopy: {
+    flex: 1,
+    gap: 4,
   },
   sectionLabel: {
     fontFamily: Fonts.semiBold,

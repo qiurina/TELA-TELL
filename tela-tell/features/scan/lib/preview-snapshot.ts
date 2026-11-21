@@ -45,6 +45,7 @@ export type SnapshotMeasurement = {
 export type SnapshotBurst = {
   shots: SnapshotShot[];
   measurements: SnapshotMeasurement[] | null;
+  displayUri: string | null;
   error: string | null;
 };
 
@@ -88,6 +89,7 @@ export async function captureGuideSnapshots(
 ): Promise<SnapshotBurst> {
   const shots: SnapshotShot[] = [];
   const croppedImages: Image[] = [];
+  let displayUri: string | null = null;
   let error: string | null = null;
 
   for (let shot = 0; shot < count; shot += 1) {
@@ -95,6 +97,17 @@ export async function captureGuideSnapshots(
     const startedAt = Date.now();
     try {
       const snapshot = await camera.takeSnapshot();
+      if (!displayUri) {
+        try {
+          const displayPath = await snapshot.saveToTemporaryFileAsync(
+            'jpg',
+            SNAPSHOT_JPEG_QUALITY,
+          );
+          displayUri = toFileUri(displayPath);
+        } catch (displayError) {
+          console.warn('[TELA-TELL] full-frame preview save failed:', displayError);
+        }
+      }
       const rect = guideToSnapshotRect(view, snapshot, guide);
       const cropped = await snapshot.cropAsync(rect.startX, rect.startY, rect.endX, rect.endY);
       const path = await cropped.saveToTemporaryFileAsync('jpg', SNAPSHOT_JPEG_QUALITY);
@@ -126,5 +139,5 @@ export async function captureGuideSnapshots(
     measurements.push(measurement);
   }
 
-  return { shots, measurements, error };
+  return { shots, measurements, displayUri, error };
 }

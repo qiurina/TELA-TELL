@@ -48,7 +48,7 @@ describe('getSyntheticHealthRisk', () => {
     expect(result?.syntheticPercent).toBe(100);
   });
 
-  it('follows the most likely fiber, not the highest level among the predictions', () => {
+  it('follows the top-predicted fiber, not the highest level among the predictions', () => {
     const result = getSyntheticHealthRisk('Nylon', [
       { material: 'Nylon', percentage: 55 },
       { material: 'Polyester', percentage: 45 },
@@ -58,7 +58,7 @@ describe('getSyntheticHealthRisk', () => {
     expect(result?.fibers).toEqual(['Nylon']);
   });
 
-  it('returns null when the most likely fiber is not synthetic, even if a synthetic is predicted lower', () => {
+  it('returns null when the top-predicted fiber is not synthetic, even if a synthetic is predicted lower', () => {
     expect(
       getSyntheticHealthRisk('Cotton', [
         { material: 'Cotton', percentage: 60 },
@@ -85,7 +85,7 @@ describe('getSyntheticHealthRisk', () => {
 });
 
 describe('getPredictedSyntheticFibers', () => {
-  it('lists every predicted synthetic, most likely first, so a possible synthetic can still be flagged', () => {
+  it('lists every predicted synthetic with the top prediction first, so a possible synthetic can still be flagged', () => {
     expect(
       getPredictedSyntheticFibers('Cotton', [
         { material: 'Cotton', percentage: 60 },

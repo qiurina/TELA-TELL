@@ -43,7 +43,7 @@ describe('shedding card text', () => {
     expect(new Set(Object.keys(CARD_TEXT).map((fiber) => reasonFor(fiber))).size).toBe(4);
   });
 
-  it('follows the most likely fiber only: a lower-ranked prediction never changes the level or the text', () => {
+  it('follows the top-predicted fiber only: a lower-ranked prediction never changes the level or the text', () => {
     const risk = getSyntheticHealthRisk('Spandex', [
       { material: 'Spandex', percentage: 85 },
       { material: 'Acrylic', percentage: 15 },
@@ -53,7 +53,7 @@ describe('shedding card text', () => {
     expect(risk?.reason).toBe(CARD_TEXT.Spandex);
   });
 
-  it('shows no card when the most likely fiber is not synthetic', () => {
+  it('shows no card when the top-predicted fiber is not synthetic', () => {
     expect(
       getSyntheticHealthRisk('Cotton', [
         { material: 'Cotton', percentage: 60 },
@@ -97,7 +97,7 @@ describe('shedding (i) sheet', () => {
     ]);
     const [means, keep] = SHEDDING_LIMITS_SECTIONS;
     expect(means.body).toBe(
-      'This is an estimate based on the fiber the app predicts is most likely. The prediction may be wrong. The app cannot measure how many tiny fibers your garment releases.',
+      "This is an estimate based on the app's top fiber prediction. The prediction may be wrong. The app cannot measure how many tiny fibers your garment releases.",
     );
     expect(keep.body).toBe(
       "Shedding depends on the fabric, how it is made, its condition, and how it is washed. Natural fibers can shed too.\n\nHigh, Moderate, and Low are the app's estimates based on selected studies, not an established scientific ranking. Not a medical assessment: health effects of microplastics are still being studied.",
@@ -107,7 +107,7 @@ describe('shedding (i) sheet', () => {
 
   it('keeps the essential limits: estimate, may be wrong, not measured, natural fibers, not a scientific ranking, no health claim', () => {
     const text = SHEDDING_LIMITS_SECTIONS.map((section) => section.body).join(' ');
-    expect(text).toMatch(/estimate based on the fiber the app predicts is most likely/);
+    expect(text).toMatch(/estimate based on the app's top fiber prediction/);
     expect(text).toMatch(/prediction may be wrong/);
     expect(text).toMatch(/cannot measure how many tiny fibers your garment releases/);
     expect(text).toMatch(/Natural fibers can shed too/);

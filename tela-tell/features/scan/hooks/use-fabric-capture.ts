@@ -70,7 +70,7 @@ export function useFabricCapture() {
     return cropToAspect(uri, aspect);
   };
 
-  const captureFromGallery = async (aspect: number = GUIDE_ASPECT): Promise<string | null> => {
+  const captureFromGallery = async (): Promise<string | null> => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
@@ -83,7 +83,7 @@ export function useFabricCapture() {
       return null;
     }
 
-    return cropToAspect(uri, aspect);
+    return uri;
   };
 
   return { captureFromCamera, captureFromGallery };

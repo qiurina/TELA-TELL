@@ -1,6 +1,15 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { CircleHelp, Trash2 } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
@@ -30,6 +39,8 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const { width, fontScale } = useWindowDimensions();
+  const stackActions = width <= 360 || fontScale >= 1.3;
   useEffect(() => {
     if (!visible || Platform.OS !== 'web') {
       return;
@@ -65,12 +76,26 @@ export function ConfirmDialog({
             )}
           </View>
 
-          <Text style={styles.title}>{title}</Text>
-          {message ? <Text style={styles.message}>{message}</Text> : null}
+          <ScrollView
+            style={styles.copyScroll}
+            contentContainerStyle={styles.copyContent}
+            showsVerticalScrollIndicator={false}>
+            <Text style={styles.title}>{title}</Text>
+            {message ? <Text style={styles.message}>{message}</Text> : null}
+          </ScrollView>
 
-          <View style={[styles.actions, message ? undefined : styles.actionsNoMessage]}>
+          <View
+            style={[
+              styles.actions,
+              stackActions && styles.actionsStacked,
+              message ? undefined : styles.actionsNoMessage,
+            ]}>
             <Pressable
-              style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.cancelButton,
+                stackActions && styles.stackedAction,
+                pressed && styles.pressed,
+              ]}
               onPress={onCancel}
               accessibilityRole="button"
               accessibilityLabel={cancelLabel}>
@@ -78,7 +103,11 @@ export function ConfirmDialog({
             </Pressable>
 
             <Pressable
-              style={({ pressed }) => [styles.confirmWrap, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.confirmWrap,
+                stackActions && styles.stackedAction,
+                pressed && styles.pressed,
+              ]}
               onPress={onConfirm}
               accessibilityRole="button"
               accessibilityLabel={confirmLabel}>
@@ -117,6 +146,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 300,
+    maxHeight: '86%',
     backgroundColor: BrandColors.white,
     borderRadius: 24,
     paddingTop: 24,
@@ -143,11 +173,18 @@ const styles = StyleSheet.create({
     color: BrandColors.text,
     textAlign: 'center',
   },
+  copyScroll: {
+    width: '100%',
+    flexShrink: 1,
+  },
+  copyContent: {
+    alignItems: 'center',
+  },
   message: {
     fontFamily: Fonts.regular,
     fontSize: 14,
     lineHeight: 20,
-    color: BrandColors.textMuted,
+    color: '#526A75',
     textAlign: 'center',
     marginTop: 6,
   },
@@ -161,11 +198,19 @@ const styles = StyleSheet.create({
   actionsNoMessage: {
     marginTop: 18,
   },
+  actionsStacked: {
+    flexDirection: 'column-reverse',
+  },
+  stackedAction: {
+    flex: 0,
+    width: '100%',
+  },
   cancelButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
+    minHeight: 48,
     borderRadius: 999,
     backgroundColor: BrandColors.inputBackground,
   },
@@ -181,6 +226,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
+    minHeight: 48,
     borderRadius: 999,
   },
   destructiveButton: {

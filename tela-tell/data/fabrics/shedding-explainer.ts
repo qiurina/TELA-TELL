@@ -78,7 +78,7 @@ export const SHEDDING_EXPLAINER_SECTIONS: ExplainerSection[] = [
     heading: 'What the estimate means',
     items: [
       {
-        text: 'The app predicts the most likely fiber, and the shedding estimate follows it. The prediction may be wrong.',
+        text: "The shedding estimate follows the app's top fiber prediction. The prediction may be wrong.",
       },
       {
         text: 'The confidence percentage shows how sure the app is about its prediction. It does not show how much of that fiber is in the garment.',

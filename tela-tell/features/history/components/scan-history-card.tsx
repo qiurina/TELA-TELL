@@ -23,7 +23,7 @@ type ScanHistoryCardProps = {
 type PillTone = 'alert' | 'ok' | 'caution' | 'neutral';
 
 const LABEL_PILL: Partial<Record<DeclaredLabelStatus, { text: string; tone: PillTone }>> = {
-  mismatch: { text: 'May not match', tone: 'alert' },
+  mismatch: { text: 'Label Mismatch', tone: 'alert' },
   weak: { text: 'Partly matches', tone: 'caution' },
   unreadable: { text: "Can't check label", tone: 'neutral' },
   match: { text: 'Label matches', tone: 'ok' },
@@ -38,16 +38,10 @@ const FIBER_PILL: Record<FiberBadge['kind'], { text: string; tone: PillTone }> =
 const UNSURE_AMBER = '#b45309';
 
 function getUnsureCardText(scan: RecentScanPreview) {
-  const [first, second] = scan.closestCandidates ?? [];
-  if (scan.unsureReason === 'close_call' && first && second) {
-    return {
-      title: `${first.material} or ${second.material}?`,
-      subtitle: `Too close to call · ${first.percentage}% vs ${second.percentage}%`,
-    };
-  }
+  const [first] = scan.closestCandidates ?? [];
   return {
-    title: `Possibly ${first?.material ?? scan.primaryFabric}`,
-    subtitle: 'Weak match · try rescanning',
+    title: `Fiber Prediction: ${first?.material ?? scan.primaryFabric}`,
+    subtitle: 'Low confidence score • Rescan recommended',
   };
 }
 
@@ -76,6 +70,12 @@ export function ScanHistoryCard({
       onLongPress={onLongPress}
       delayLongPress={280}
       accessibilityRole="button"
+      accessibilityLabel={[
+        unsureText ? unsureText.title : scan.primaryFabric,
+        scan.scannedAt,
+      ]
+        .filter(Boolean)
+        .join('. ')}
       accessibilityState={selectionMode ? { selected } : undefined}>
       <View style={styles.thumbWrap}>
         <Image
@@ -111,7 +111,7 @@ export function ScanHistoryCard({
             <View style={[styles.statusPill, styles.cautionPill]}>
               <TriangleAlert size={10} color={UNSURE_AMBER} strokeWidth={2.5} />
               <Text numberOfLines={1} style={[styles.statusPillText, styles.cautionText]}>
-                Unsure
+                Needs Rescan
               </Text>
             </View>
           </View>
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   },
   statusRow: {
     flexDirection: 'row',
-    flexWrap: 'nowrap',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 4,
     marginTop: 2,
@@ -239,8 +239,8 @@ const styles = StyleSheet.create({
   },
   statusPillText: {
     fontFamily: Fonts.medium,
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: 11,
+    lineHeight: 14,
     flexShrink: 1,
   },
   alertText: {

@@ -33,7 +33,6 @@ import {
 } from 'react-native-vision-camera';
 
 import { ScanGuideFloat } from '@/features/scan/components/scan-guide-float';
-import { ScanLineAnimation } from '@/features/scan/components/scan-line-animation';
 import { ChevronLeft, ScanLine, Zap, ZapOff } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
@@ -69,6 +68,7 @@ export type LiveCapture = {
   uris: string[];
   method: LiveCaptureMethod;
   measurements?: SnapshotMeasurement[];
+  displayUri?: string;
 };
 
 export type CameraGuideHandle = {
@@ -84,6 +84,7 @@ const BURST_SHOT_COUNT = 3;
 
 type CameraGuideProps = {
   previewUri?: string | null;
+  previewIsGallery?: boolean;
   isAnalyzing?: boolean;
   isProcessing?: boolean;
   guideVisible: boolean;
@@ -91,6 +92,8 @@ type CameraGuideProps = {
   onShowGuide: () => void;
   contentTopInset?: number;
   bottomReserve?: number;
+  showGuideOnPreview?: boolean;
+  lensRequiredHint?: boolean;
   onBack?: () => void;
 };
 
@@ -132,6 +135,7 @@ function ViewfinderFrame({ readiness, capturing }: { readiness: LiveReadiness; c
 export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(function CameraGuide(
   {
     previewUri,
+    previewIsGallery = false,
     isAnalyzing = false,
     isProcessing = false,
     guideVisible,
@@ -139,6 +143,8 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
     onShowGuide,
     contentTopInset = 12,
     bottomReserve = 140,
+    showGuideOnPreview = false,
+    lensRequiredHint = false,
     onBack,
   },
   ref,
@@ -152,7 +158,11 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
   const [viewSize, setViewSize] = useState<Size>({ width: 0, height: 0 });
   const guide =
     viewSize.width > 0
-      ? computeCenteredGuideRect(viewSize, contentTopInset + 48, bottomReserve)
+      ? computeCenteredGuideRect(
+          viewSize,
+          contentTopInset + 48,
+          showGuideOnPreview ? 200 : bottomReserve,
+        )
       : null;
   const window = useWindowDimensions();
   const photoTargetResolution = useMemo(() => {
@@ -338,6 +348,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
                 : {
                     shots: [],
                     measurements: null,
+                    displayUri: null,
                     error: 'The scan guide is not ready yet.',
                   };
             if (burst.shots.length === 0) {
@@ -352,10 +363,12 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
               uris: burst.shots.map((shot) => shot.uri),
               method: 'snapshot',
               measurements: measured,
+              displayUri: burst.displayUri ?? undefined,
             };
           }
 
           const captured: string[] = [];
+          let displayUri: string | undefined;
 
           for (let shot = 0; shot < BURST_SHOT_COUNT; shot += 1) {
             setShotNumber(shot + 1);
@@ -367,6 +380,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
               const uri = photoFile.filePath.startsWith('file://')
                 ? photoFile.filePath
                 : `file://${photoFile.filePath}`;
+              displayUri ??= uri;
 
               const bitmap = await getImageSize(uri);
               const currentView = viewSizeRef.current;
@@ -388,7 +402,9 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
             }
           }
 
-          return captured.length > 0 ? { uris: captured, method: 'photo' } : null;
+          return captured.length > 0
+            ? { uris: captured, method: 'photo', displayUri }
+            : null;
         } finally {
           setIsCapturing(false);
           setShotNumber(null);
@@ -407,15 +423,17 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
         : 'Hold still…'
       : isProcessing
         ? 'Checking photo…'
-        : hasPreview
-          ? 'Photo ready'
-          : readiness === 'adjust'
-            ? 'Adjust framing'
-            : readiness === 'good'
-              ? 'Looking good — ready to scan'
-              : 'Position fabric inside the frame';
+        : lensRequiredHint
+          ? 'Turn on 200× Lens before capturing'
+          : hasPreview
+            ? 'Photo ready'
+            : readiness === 'adjust'
+              ? 'Adjust framing'
+              : readiness === 'good'
+                ? 'Hold steady · Keep surface in frame'
+                : 'Position fabric inside the frame';
   const showsAdjustHint = !hasPreview && readiness === 'adjust' && !isBusy;
-  const showsGoodReadiness = !hasPreview && readiness === 'good' && !isBusy;
+  const showsLensHint = !hasPreview && lensRequiredHint && !isBusy;
 
   return (
     <View style={styles.viewfinder} onLayout={handleViewLayout}>
@@ -425,8 +443,11 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
             styles.previewWrap,
             { bottom: Math.max(bottomReserve, 0) },
           ]}>
-          <Image source={{ uri: previewUri }} style={styles.previewImage} contentFit="cover" />
-          <ScanLineAnimation active={isAnalyzing} />
+          <Image
+            source={{ uri: previewUri }}
+            style={styles.previewImage}
+            contentFit={previewIsGallery ? 'contain' : 'cover'}
+          />
         </View>
       ) : canUseLiveCamera && device ? (
         <GestureDetector gesture={pinchGesture}>
@@ -478,10 +499,10 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
       ) : (
         <View style={[styles.placeholder, { paddingTop: contentTopInset }]}>
           <ScanLine size={48} color="rgba(255,255,255,0.85)" strokeWidth={1.75} />
-          <Text style={styles.placeholderTitle}>Take a close-up photo of the fabric</Text>
+          <Text style={styles.placeholderTitle}>Attach the 200× lens, then scan the fabric</Text>
           <Text style={styles.placeholderText}>
-            Get close enough to see individual threads - a clip-on macro lens is
-            recommended for accurate results.
+            The verified material check requires the TELA-TELL 200× clip-on lens. Align it
+            over the camera so individual threads are visible.
           </Text>
         </View>
       )}
@@ -544,6 +565,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
         <Pressable
           style={[styles.backButton, { top: contentTopInset }]}
           onPress={onBack}
+          hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel="Go back">
           <ChevronLeft size={22} color={BrandColors.white} strokeWidth={2.5} />
@@ -558,6 +580,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
             fillLightOn && styles.flashButtonActive,
           ]}
           onPress={() => setFillLightOn((prev) => !prev)}
+          hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel={
             fillLightOn ? 'Fill light on. Tap to turn off' : 'Fill light off. Tap to turn on'
@@ -572,11 +595,13 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
 
       <View style={[styles.titleWrap, { top: contentTopInset }]} pointerEvents="none">
         <View style={styles.titlePill}>
-          <Text style={styles.titleText}>Scan Fabric</Text>
+          <Text style={styles.titleText} numberOfLines={1}>
+            {hasPreview && previewIsGallery ? 'Selected Photo' : 'Scan Fabric · 200× Lens'}
+          </Text>
         </View>
       </View>
 
-      {guide && !hasPreview ? (
+      {guide && (!hasPreview || showGuideOnPreview) ? (
         <View
           style={[
             styles.frameLayer,
@@ -588,7 +613,10 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
             },
           ]}
           pointerEvents="none">
-          <ViewfinderFrame readiness={readiness} capturing={isCapturing} />
+          <ViewfinderFrame
+            readiness={hasPreview ? 'unknown' : readiness}
+            capturing={isCapturing}
+          />
         </View>
       ) : null}
 
@@ -598,8 +626,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
             style={[
               styles.instructionBar,
               isBusy && styles.instructionBarActive,
-              showsAdjustHint && styles.instructionBarHint,
-              showsGoodReadiness && styles.instructionBarGood,
+              (showsAdjustHint || showsLensHint) && styles.instructionBarHint,
             ]}>
             <Text style={styles.instruction} numberOfLines={1}>
               {instructionText}
@@ -818,10 +845,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(202, 138, 4, 0.85)',
     borderColor: 'rgba(255,255,255,0.2)',
   },
-  instructionBarGood: {
-    backgroundColor: 'rgba(22, 163, 74, 0.85)',
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
   instruction: {
     fontFamily: Fonts.medium,
     fontSize: 12,
@@ -850,7 +873,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.95)',
   },
   cornerGood: {
-    borderColor: '#4ADE80',
+    borderColor: BrandColors.gradientStart,
   },
   cornerCapturing: {
     borderColor: BrandColors.gradientStart,

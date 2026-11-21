@@ -10,6 +10,7 @@ import { Type } from '@/constants/typography';
 import {
   analysisProgressFraction,
   analysisProgressLabel,
+  analysisProgressTitle,
   type AnalysisProgress,
 } from '@/features/scan/lib/analysis-progress';
 
@@ -33,6 +34,7 @@ export function AnalyzingModal({ visible, progress }: { visible: boolean; progre
   }, [visible, fraction, fill]);
 
   const label = analysisProgressLabel(progress);
+  const title = analysisProgressTitle(progress);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={() => {}} statusBarTranslucent>
@@ -42,7 +44,7 @@ export function AnalyzingModal({ visible, progress }: { visible: boolean; progre
           style={[styles.card, faintCardShadow()]}
           accessible
           accessibilityRole="progressbar"
-          accessibilityLabel={`Analyzing fabric. ${label}`}
+          accessibilityLabel={`${title}. ${label}`}
           accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}>
           <Image
             source={require('@/assets/images/analyzefabric.png')}
@@ -50,7 +52,7 @@ export function AnalyzingModal({ visible, progress }: { visible: boolean; progre
             contentFit="contain"
             accessibilityIgnoresInvertColors
           />
-          <Text style={styles.title}>Analyzing Fabric</Text>
+          <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>This may take a few seconds</Text>
 
           <View style={styles.track}>
@@ -79,26 +81,26 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 36,
+    paddingHorizontal: 28,
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    backgroundColor: 'rgba(5, 21, 27, 0.78)',
   },
   card: {
     width: '100%',
-    maxWidth: 300,
-    backgroundColor: BrandColors.white,
+    maxWidth: 310,
     borderRadius: 24,
-    paddingTop: 24,
-    paddingBottom: 22,
-    paddingHorizontal: 24,
+    backgroundColor: BrandColors.white,
     alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 22,
+    paddingBottom: 20,
   },
   image: {
-    width: 150,
+    width: 138,
     aspectRatio: 214 / 196,
-    marginBottom: 14,
+    marginBottom: 10,
   },
   title: {
     fontFamily: Fonts.bold,
@@ -108,18 +110,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   subtitle: {
+    marginTop: 2,
     fontFamily: Fonts.regular,
     fontSize: 14,
     lineHeight: 20,
     color: BrandColors.textMuted,
     textAlign: 'center',
-    marginTop: 2,
   },
   track: {
     alignSelf: 'stretch',
-    height: 8,
-    borderRadius: 4,
-    marginTop: 20,
+    height: 6,
+    borderRadius: 3,
+    marginTop: 18,
     overflow: 'hidden',
     backgroundColor: BrandColors.inputBackground,
   },
@@ -131,5 +133,6 @@ const styles = StyleSheet.create({
   stage: {
     marginTop: 10,
     textAlign: 'center',
+    color: BrandColors.textMuted,
   },
 });

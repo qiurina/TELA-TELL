@@ -31,7 +31,7 @@ export function FiberStatusCard({ advisory }: { advisory: FiberStatusAdvisory })
         sections={[
           {
             heading: 'What this result means',
-            body: 'This describes the fiber the app predicts is most likely. The prediction may be wrong, and the scan cannot identify blends, coatings or finishes.',
+            body: "This describes the app's top fiber prediction. The prediction may be wrong, and the scan cannot identify blends, coatings or finishes.",
           },
           { heading: 'Keep in mind', body: NOT_MEDICAL_NOTE },
         ]}

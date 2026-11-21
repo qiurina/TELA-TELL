@@ -16,14 +16,14 @@ export function ScanAnotherButton({ onPress }: ScanAnotherButtonProps) {
       style={({ pressed }) => [pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Scan another fabric">
+      accessibilityLabel="Scan again">
       <LinearGradient
         colors={[BrandColors.gradientStart, BrandColors.primary, BrandColors.primaryDark]}
         start={{ x: 0, y: 0.5 }}
         end={{ x: 1, y: 0.5 }}
         style={[styles.button, primaryButtonShadow()]}>
         <ScanLine size={18} color={BrandColors.white} strokeWidth={2.5} />
-        <Text style={styles.buttonText}>Scan Another Fabric</Text>
+        <Text style={styles.buttonText}>Scan Again</Text>
       </LinearGradient>
     </Pressable>
   );

@@ -89,7 +89,7 @@ function isBestFit(share: ResolvedShare, context: DressingContext, bestChoices: 
 
 function fiberSubject(share: ResolvedShare, shares: ResolvedShare[]): string {
   return share.fabric === shares[0]?.fabric
-    ? `${share.fabric}, the most likely fiber,`
+    ? `${share.fabric}, the top-predicted fiber,`
     : `${share.fabric} appears among the predictions and`;
 }
 

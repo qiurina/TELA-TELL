@@ -95,7 +95,7 @@ const LOW_REASON =
 export const SHEDDING_LIMITS_SECTIONS: InfoSection[] = [
   {
     heading: 'What this result means',
-    body: 'This is an estimate based on the fiber the app predicts is most likely. The prediction may be wrong. The app cannot measure how many tiny fibers your garment releases.',
+    body: "This is an estimate based on the app's top fiber prediction. The prediction may be wrong. The app cannot measure how many tiny fibers your garment releases.",
   },
   {
     heading: 'Keep in mind',
@@ -112,7 +112,7 @@ export const FIBER_INFORMATION_TITLE = 'Fiber information';
 export const FIBER_INFORMATION_SHEET: InfoSection[] = [
   {
     heading: 'What this means',
-    body: 'This information is based on the fiber the app predicts is most likely, which may be wrong. The app cannot detect or measure microplastics or the fibers your garment releases.',
+    body: "This information is based on the app's top fiber prediction, which may be wrong. The app cannot detect or measure microplastics or the fibers your garment releases.",
   },
   { heading: 'Keep in mind', body: FIBER_SHEDDING_KEEP_IN_MIND },
 ];
