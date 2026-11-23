@@ -7,6 +7,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { InfoButton } from '@/components/ui/info-button';
 import { ReferenceItem } from '@/components/ui/reference-item';
 import { BasisSheet } from '@/features/recommendations/components/basis-sheet';
+import { ModelInfoCard } from '@/features/profile/components/model-info-card';
 import { ProfileScreenShell } from '@/features/profile/components/profile-screen-shell';
 import { ChevronRight, Leaf, ScanLine, Shield, Shirt } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
@@ -217,6 +218,8 @@ export default function AboutScreen() {
           </View>
         ))}
       </View>
+
+      <ModelInfoCard />
 
       <Text style={styles.version}>Version {version}</Text>
     </ProfileScreenShell>

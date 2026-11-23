@@ -13,6 +13,8 @@ import { ScanConfidenceBanner } from '@/features/results/components/scan-confide
 import { SellerComparisonCard } from '@/features/results/components/seller-comparison-card';
 import { HealthAdvisorySection } from '@/features/results/components/health-advisory-section';
 import { SectionLabel } from '@/components/ui/section-label';
+import { SensitivityCautionSection } from '@/features/results/components/sensitivity-caution-section';
+import { SubclassCard } from '@/features/results/components/subclass-card';
 import { SustainabilityCard } from '@/features/results/components/sustainability-card';
 import { resolveFabricAlias } from '@/data/fabrics/fabrics';
 import { BrandColors } from '@/constants/brand';
@@ -28,6 +30,12 @@ import {
 import { evaluateDeclaredLabel } from '@/features/scan/lib/declared-label';
 import { requestFreshScan } from '@/features/scan/lib/scan-fresh';
 import { getPrimaryFiberResult } from '@/features/results/lib/primary-fiber-result';
+import { SUBCLASS_UI } from '@/features/scan/lib/ml/model-config';
+import {
+  buildSubclassCardModel,
+  resolveAdviceVisibility,
+  SUBCLASS_CARD_COPY,
+} from '@/features/results/lib/subclass-card-model';
 
 export default function ResultsScreen() {
   const { scanId } = useLocalSearchParams<{ scanId: string | string[] }>();
@@ -153,13 +161,24 @@ export default function ResultsScreen() {
 
   const reliability = assessScanReliability(result.compositions);
   const isUnsure = !reliability.reliable;
-  const topFiber = isUnsure ? null : resolveFabricAlias(result.dominantFabric);
 
-  const primaryReference = isUnsure
+  // The subclass card is off unless every switch in model-config.ts is on. With it off,
+  // subclassCard is null and hideAdvice is exactly isUnsure, as before.
+  const subclassCard = buildSubclassCardModel({
+    ...SUBCLASS_UI,
+    dominantFabric: result.dominantFabric,
+    subclasses: result.subclasses,
+    isUnsure,
+  });
+  const { hideAdvice, hideFiberPreview } = resolveAdviceVisibility(isUnsure, subclassCard);
+
+  const topFiber = hideAdvice ? null : resolveFabricAlias(result.dominantFabric);
+
+  const primaryReference = hideAdvice
     ? undefined
     : getFabricReference(result.dominantFabric, result.compositions);
 
-  const healthRisk = isUnsure
+  const healthRisk = hideAdvice
     ? null
     : getSyntheticHealthRisk(result.dominantFabric, result.compositions ?? []);
 
@@ -171,6 +190,7 @@ export default function ResultsScreen() {
     result.dominantFabric,
     result.compositions,
   );
+  const previewFiberResult = hideFiberPreview ? null : primaryFiberResult;
 
   return (
     <View style={styles.root}>
@@ -201,9 +221,11 @@ export default function ResultsScreen() {
         <FabricPhotoPreview
           imageUri={capturedPhotoUri}
           scanCaption="Your scan"
-          primaryClassification={primaryFiberResult?.classification}
-          predictedFiber={primaryFiberResult?.fiber}
-          predictionConfidence={primaryFiberResult?.confidence}
+          primaryClassification={previewFiberResult?.classification}
+          predictedFiber={previewFiberResult?.fiber}
+          predictionConfidence={previewFiberResult?.confidence}
+          detectedFabric={subclassCard?.headline ?? undefined}
+          detectedSubtitle={subclassCard?.headlineSubtitle ?? undefined}
           referenceImage={primaryReference?.image}
           referenceTitle={primaryReference?.title}
         />
@@ -215,17 +237,33 @@ export default function ResultsScreen() {
           reliability={reliability}
         />
 
-        <CompositionCard compositions={result.compositions ?? []} />
+        <CompositionCard
+          compositions={result.compositions ?? []}
+          materialSafety={subclassCard && subclassCard.safety !== 'none' ? subclassCard.safety : undefined}
+          heading={subclassCard ? SUBCLASS_CARD_COPY.mainHeading : undefined}
+          extraInfoSections={subclassCard ? [SUBCLASS_CARD_COPY.mainScoreInfoSection] : undefined}
+        />
+
+        {subclassCard ? <SubclassCard model={subclassCard} /> : null}
 
         <HealthAdvisorySection
           dominantFabric={result.dominantFabric}
           compositions={result.compositions ?? []}
-          isUnsure={isUnsure}
+          isUnsure={hideAdvice}
           healthRisk={healthRisk}
           onReduceShedding={handleEcoTips}
         />
 
-        {isUnsure ? null : (
+        {subclassCard && subclassCard.adviceWithheld ? (
+          <SensitivityCautionSection
+            dominantFabric={result.dominantFabric}
+            compositions={result.compositions ?? []}
+            safety={subclassCard.safety}
+            syntheticCaution={subclassCard.syntheticCaution}
+          />
+        ) : null}
+
+        {hideAdvice ? null : (
           <>
             {topFiber ? (
               <View style={styles.section}>
@@ -250,7 +288,7 @@ export default function ResultsScreen() {
           onEcoTips={handleEcoTips}
           onPersonalizedInsights={handlePersonalizedInsights}
           onScanAgain={handleScanAnother}
-          showFiberDetails={!isUnsure}
+          showFiberDetails={!hideAdvice}
         />
       </ScrollView>
     </View>

@@ -14,6 +14,13 @@
         "buildType": "apk"
       }
     },
+    "sub37-internal": {
+      "extends": "preview",
+      "env": {
+        "EXPO_PUBLIC_MODEL2_MODE": "sub37",
+        "APP_VARIANT": "sub37-internal"
+      }
+    },
     "production": {
       "autoIncrement": true
     }

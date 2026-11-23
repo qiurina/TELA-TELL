@@ -35,6 +35,16 @@ const FIBER_PILL: Record<FiberBadge['kind'], { text: string; tone: PillTone }> =
   not_synthetic: { text: 'Not synthetic', tone: 'ok' },
 };
 
+// For a scan whose material is unclear or not confirmed. These replace the fiber and label pills,
+// so the card never says "Not synthetic" or "Label matches" about an unconfirmed material.
+const MATERIAL_SAFETY_PILL: Record<
+  NonNullable<RecentScanPreview['materialSafety']>,
+  { text: string; tone: PillTone }
+> = {
+  unclear: { text: 'Material unclear', tone: 'neutral' },
+  caution: { text: 'Not confirmed', tone: 'neutral' },
+};
+
 const UNSURE_AMBER = '#b45309';
 
 function getUnsureCardText(scan: RecentScanPreview) {
@@ -53,10 +63,25 @@ export function ScanHistoryCard({
   selected = false,
 }: ScanHistoryCardProps) {
   const unsureText = scan.unsure ? getUnsureCardText(scan) : null;
-  const labelPill =
-    LABEL_PILL[scan.labelStatus ?? (scan.mislabeling ? 'mismatch' : 'none')] ?? null;
-  const fiberPill = scan.fiberBadgeKind ? FIBER_PILL[scan.fiberBadgeKind] : null;
-  const pills = [fiberPill, labelPill].filter((pill) => pill !== null);
+  const materialSafety = unsureText ? undefined : scan.materialSafety;
+  const labelPill = materialSafety
+    ? null
+    : (LABEL_PILL[scan.labelStatus ?? (scan.mislabeling ? 'mismatch' : 'none')] ?? null);
+  const fiberPill = !materialSafety && scan.fiberBadgeKind ? FIBER_PILL[scan.fiberBadgeKind] : null;
+  const safetyPill = materialSafety ? MATERIAL_SAFETY_PILL[materialSafety] : null;
+  const pills = [fiberPill, labelPill, safetyPill].filter((pill) => pill !== null);
+  const title = unsureText
+    ? unsureText.title
+    : materialSafety === 'unclear'
+      ? 'Material unclear'
+      : materialSafety === 'caution'
+        ? `${scan.primaryFabric} (not confirmed)`
+        : scan.primaryFabric;
+  const subtitle = unsureText
+    ? unsureText.subtitle
+    : materialSafety
+      ? `Possible match: ${scan.composition}`
+      : scan.composition;
 
   return (
     <Pressable
@@ -71,7 +96,7 @@ export function ScanHistoryCard({
       delayLongPress={280}
       accessibilityRole="button"
       accessibilityLabel={[
-        unsureText ? unsureText.title : scan.primaryFabric,
+        title,
         scan.scannedAt,
       ]
         .filter(Boolean)
@@ -100,10 +125,10 @@ export function ScanHistoryCard({
 
       <View style={styles.content}>
         <Text style={styles.fabric} numberOfLines={1}>
-          {unsureText ? unsureText.title : scan.primaryFabric}
+          {title}
         </Text>
         <Text style={styles.composition} numberOfLines={2}>
-          {unsureText ? unsureText.subtitle : scan.composition}
+          {subtitle}
         </Text>
         <Text style={styles.meta}>{scan.scannedAt}</Text>
         {unsureText ? (

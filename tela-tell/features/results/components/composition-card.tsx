@@ -7,6 +7,7 @@ import { InfoSheet } from '@/components/ui/info-sheet';
 import {
   COMPOSITION_SHEET_SECTIONS,
   COMPOSITION_SHEET_TITLE,
+  type InfoSection,
 } from '@/data/fabrics/assessment-disclaimers';
 import { FABRIC_CATEGORY_COLORS, getFabricCategory } from '@/data/fabrics/fabrics';
 import { BrandColors, FabricBarFallback, FabricBarStyles } from '@/constants/brand';
@@ -15,13 +16,29 @@ import { type FabricComposition } from '@/data/scans/mock-data';
 
 type CompositionCardProps = {
   compositions: FabricComposition[];
+  // Set only when the material is unclear or not confirmed: the rows are shown as possible
+  // matches, with no "Natural" or "Animal material" pill. Left out, the card is exactly as before.
+  materialSafety?: 'caution' | 'unclear';
+  // An optional replacement for the usual "PREDICTION RESULTS" heading. Left out, the heading is as before.
+  heading?: string;
+  // Optional extra paragraphs added to the (i) sheet, after the usual ones.
+  extraInfoSections?: InfoSection[];
 };
+
+// Shown instead of the usual heading when the material is unclear. It differs from the heading of
+// the card below it, so the two lists are not mixed up.
+const POSSIBLE_MATCHES_LABEL = 'POSSIBLE MAIN FABRICS';
 
 function getBarStyle(material: string, index: number) {
   return FabricBarStyles[material] ?? FabricBarFallback[index % FabricBarFallback.length];
 }
 
-export function CompositionCard({ compositions }: CompositionCardProps) {
+export function CompositionCard({
+  compositions,
+  materialSafety,
+  heading,
+  extraInfoSections,
+}: CompositionCardProps) {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const items = compositions ?? [];
 
@@ -30,13 +47,19 @@ export function CompositionCard({ compositions }: CompositionCardProps) {
       <InfoSheet
         visible={showDisclaimer}
         title={COMPOSITION_SHEET_TITLE}
-        sections={COMPOSITION_SHEET_SECTIONS}
+        sections={
+          extraInfoSections && extraInfoSections.length > 0
+            ? [...COMPOSITION_SHEET_SECTIONS, ...extraInfoSections]
+            : COMPOSITION_SHEET_SECTIONS
+        }
         onClose={() => setShowDisclaimer(false)}
       />
 
       <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
-          <Text style={styles.sectionLabel}>PREDICTION RESULTS</Text>
+          <Text style={styles.sectionLabel}>
+            {materialSafety ? POSSIBLE_MATCHES_LABEL : (heading ?? 'PREDICTION RESULTS')}
+          </Text>
         </View>
         <InfoButton
           onPress={() => setShowDisclaimer(true)}
@@ -47,7 +70,7 @@ export function CompositionCard({ compositions }: CompositionCardProps) {
       <View style={styles.list}>
         {items.map((item, index) => {
           const barStyle = getBarStyle(item.material, index);
-          const category = getFabricCategory(item.material);
+          const category = materialSafety ? undefined : getFabricCategory(item.material);
           const categoryColors = category ? FABRIC_CATEGORY_COLORS[category] : null;
 
           return (

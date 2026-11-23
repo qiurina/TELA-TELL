@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { InfoSheet } from '@/components/ui/info-sheet';
-import { CircleCheck, Droplets, Leaf, Recycle, TriangleAlert } from '@/components/ui/lucide-icons';
+import { CircleCheck, Droplets, Leaf, Recycle } from '@/components/ui/lucide-icons';
 import { SectionLabel } from '@/components/ui/section-label';
 import { StatusCard } from '@/components/ui/status-card';
 import { BrandColors } from '@/constants/brand';
@@ -32,9 +32,18 @@ export function EcoGuideSection({
   isSynthetic: boolean;
 }) {
   const [readOpen, setReadOpen] = useState(false);
+  const [reuseInfoOpen, setReuseInfoOpen] = useState(false);
 
   return (
     <View style={styles.root}>
+      <InfoSheet
+        visible={reuseInfoOpen}
+        title="About reusing"
+        sections={[{ heading: 'Keep in mind', body: SUSTAINABLE_CHOICES_KEEP_IN_MIND }]}
+        icon={Recycle}
+        tone="caution"
+        onClose={() => setReuseInfoOpen(false)}
+      />
       <InfoSheet
         visible={readOpen}
         title="About these tips"
@@ -69,7 +78,12 @@ export function EcoGuideSection({
         <Text style={Type.body}>{guide.alternative.reason}</Text>
       </StatusCard>
 
-      <StatusCard icon={Recycle} tone="neutral" title="Reuse it">
+      <StatusCard
+        icon={Recycle}
+        tone="neutral"
+        title="Reuse it"
+        onInfoPress={() => setReuseInfoOpen(true)}
+        infoAccessibilityLabel="About reusing">
         <Text style={Type.body}>{guide.reuse}</Text>
         <View style={styles.divider} />
         <Text style={Type.lead}>{WHY_REUSE_HELPS_TITLE}</Text>
@@ -83,10 +97,6 @@ export function EcoGuideSection({
               </Text>
             </View>
           ))}
-        </View>
-        <View style={styles.keepBox}>
-          <TriangleAlert size={14} color={STATUS_COLORS.caution.accent} strokeWidth={2.25} />
-          <Text style={[Type.secondary, styles.stepText]}>{SUSTAINABLE_CHOICES_KEEP_IN_MIND}</Text>
         </View>
       </StatusCard>
     </View>
@@ -107,16 +117,6 @@ const styles = StyleSheet.create({
   claimAspect: {
     fontFamily: Type.cardTitle.fontFamily,
     color: BrandColors.text,
-  },
-  keepBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: STATUS_COLORS.caution.border,
-    backgroundColor: STATUS_COLORS.caution.tint,
-    padding: 10,
   },
   stepRow: {
     flexDirection: 'row',

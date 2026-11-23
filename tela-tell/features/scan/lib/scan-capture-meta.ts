@@ -22,12 +22,12 @@ const round1 = (value: number): number => Math.round(value * 10) / 10;
 
 export function buildCaptureMeta(
   capture: CaptureInput,
-  run: Pick<ClassificationResult, 'burstCount' | 'inferenceMs' | 'totalMs'>,
+  run: Pick<ClassificationResult, 'burstCount' | 'inferenceMs' | 'totalMs' | 'modelVersion'>,
 ): ScanCaptureMeta {
   return {
     captureType: capture.captureType,
     clipOnLens: capture.clipOnLens,
-    modelVersion: MODEL_VERSION,
+    modelVersion: run.modelVersion ?? MODEL_VERSION,
     burstCount: run.burstCount,
     inferenceMs: run.inferenceMs,
     totalMs: run.totalMs,

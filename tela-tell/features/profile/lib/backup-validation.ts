@@ -5,6 +5,7 @@ import { CONSTRUCTION_OPTIONS, normalizeTesterFields } from '@/features/results/
 import { COLOR_SEASON_GROUPS, type UserPreferences } from '@/features/profile/lib/user-preferences';
 import { buildScanProfile } from '@/features/scan/lib/build-scan-profile';
 import { evaluateDeclaredLabel } from '@/features/scan/lib/declared-label';
+import { normalizeScanSubclasses } from '@/features/scan/lib/scan-subclasses';
 
 export class ImportInvalidFileError extends Error {
   constructor(message = "This doesn't look like a TELA-TELL export file.") {
@@ -97,6 +98,7 @@ export function validateBackupScan(value: unknown): ScanResult {
   }
   const sellerLabel = typeof value.sellerLabel === 'string' ? value.sellerLabel : undefined;
   const check = evaluateDeclaredLabel(value.dominantFabric, sellerLabel ?? null, compositions);
+  const subclasses = normalizeScanSubclasses(value.subclasses, primary);
   return {
     id: value.id,
     dominantFabric: value.dominantFabric,
@@ -109,6 +111,7 @@ export function validateBackupScan(value: unknown): ScanResult {
     garmentCondition: value.garmentCondition as ScanResult['garmentCondition'],
     ...(value.capture !== undefined ? { capture: validateCapture(value.capture) } : {}),
     ...(value.testerFields !== undefined ? { testerFields: normalizeTesterFields(value.testerFields) } : {}),
+    ...(subclasses ? { subclasses } : {}),
     mislabeling: check.status === 'mismatch'
       ? { detected: true, title: check.title, message: check.message }
       : { detected: false, title: '', message: '' },

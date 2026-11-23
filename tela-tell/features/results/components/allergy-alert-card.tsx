@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { InfoButton } from '@/components/ui/info-button';
+import { InfoSheet } from '@/components/ui/info-sheet';
 import { CircleCheck, TriangleAlert } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
 import { SENSITIVITY_CAVEAT, type AllergyAlert } from '@/data/fabrics/fabric-allergies';
@@ -16,8 +19,20 @@ export function AllergyAlertCard({
   compact = false,
   stacked = false,
 }: AllergyAlertCardProps) {
+  const [infoOpen, setInfoOpen] = useState(false);
   const isConflict = alert.conflictDetected;
-  const alternativeNames = alert.alternatives.map((item) => item.name).join(' · ');
+  // The ideas and the long caution live behind the (i), so the card itself stays short.
+  const infoSections = [
+    ...(alert.alternatives.length > 0
+      ? [
+          {
+            heading: 'Ideas to consider',
+            body: alert.alternatives.map((item) => `${item.name}: ${item.note}`).join('\n'),
+          },
+        ]
+      : []),
+    { heading: 'Keep in mind', body: SENSITIVITY_CAVEAT },
+  ];
 
   return (
     <View
@@ -36,9 +51,27 @@ export function AllergyAlertCard({
       </View>
 
       <View style={styles.body}>
-        <Text style={[styles.title, isConflict ? styles.titleConflict : styles.titleClear]}>
-          {isConflict ? 'Sensitivity reminder' : 'No sensitivity-list match'}
-        </Text>
+        {isConflict ? (
+          <InfoSheet
+            visible={infoOpen}
+            title="About this reminder"
+            sections={infoSections}
+            icon={TriangleAlert}
+            tone="caution"
+            onClose={() => setInfoOpen(false)}
+          />
+        ) : null}
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, styles.titleText, isConflict ? styles.titleConflict : styles.titleClear]}>
+            {isConflict ? 'Sensitivity reminder' : 'No sensitivity-list match'}
+          </Text>
+          {isConflict ? (
+            <InfoButton
+              onPress={() => setInfoOpen(true)}
+              accessibilityLabel="About this sensitivity reminder"
+            />
+          ) : null}
+        </View>
         <Text style={styles.message} numberOfLines={stacked ? 3 : undefined}>
           {isConflict
             ? alert.message
@@ -46,12 +79,6 @@ export function AllergyAlertCard({
               ? "None of this scan's predictions are on your sensitivity list."
               : "None of this scan's predictions are on the sensitivity list in your profile."}
         </Text>
-        {isConflict && alternativeNames ? (
-          <Text style={styles.altNames} numberOfLines={stacked ? 2 : undefined}>
-            Ideas to consider: <Text style={styles.altNamesValue}>{alternativeNames}</Text>
-          </Text>
-        ) : null}
-        {isConflict ? <Text style={styles.caveat}>{SENSITIVITY_CAVEAT}</Text> : null}
       </View>
     </View>
   );
@@ -117,28 +144,19 @@ const styles = StyleSheet.create({
   titleClear: {
     color: BrandColors.text,
   },
-  caveat: {
-    fontFamily: Fonts.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    color: BrandColors.textMuted,
-    marginTop: 4,
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  titleText: {
+    flex: 1,
   },
   message: {
     fontFamily: Fonts.regular,
     fontSize: 13,
     lineHeight: 18,
     color: BrandColors.textMuted,
-  },
-  altNames: {
-    marginTop: 2,
-    fontFamily: Fonts.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    color: BrandColors.textMuted,
-  },
-  altNamesValue: {
-    fontFamily: Fonts.medium,
-    color: '#8A5A2B',
   },
 });

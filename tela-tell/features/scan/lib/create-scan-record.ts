@@ -43,6 +43,7 @@ function buildResultFromClassification(classification: ClassificationResult): Sc
     id: '',
     dominantFabric: classification.dominantFabric,
     compositions: classification.compositions,
+    ...(classification.subclasses ? { subclasses: classification.subclasses } : {}),
     confidence: classification.confidence,
     scannedAt: '',
     scannedAtDate: '',

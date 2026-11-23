@@ -13,6 +13,9 @@ import { buildMislabeling } from '@/features/scan/lib/create-scan-record';
 import { getFiberBadge } from '@/features/results/lib/fiber-badge';
 import { evaluateDeclaredLabel } from '@/features/scan/lib/declared-label';
 import { deleteAllScanImages, deleteScanImages } from '@/features/scan/lib/scan-image-storage';
+import { resolveMaterialSafety } from '@/features/scan/lib/material-safety';
+import { SUBCLASS_UI } from '@/features/scan/lib/ml/model-config';
+import { withValidSubclasses } from '@/features/scan/lib/scan-subclasses';
 import {
   formatScanDisplayTime,
   formatScannedAtDate,
@@ -43,6 +46,7 @@ type ScanRow = {
   resultCaptureType: string | null;
   resultEligibilityWorkflow: string | null;
   resultModel1Approved: number | null;
+  subclassesJson?: string | null;
   isFavorite?: number | null;
   deletedAt?: string | null;
 };
@@ -60,7 +64,8 @@ const SCAN_LIST_COLUMNS = `scan_ID, dominantFabric, confidence, scannedAt, scann
                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.sellerLabel') END AS resultSellerLabel,
                  CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.captureType') END AS resultCaptureType,
                  CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.eligibility.workflow') END AS resultEligibilityWorkflow,
-                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.eligibility.model1Approved') END AS resultModel1Approved`;
+                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.eligibility.model1Approved') END AS resultModel1Approved,
+                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.subclasses') END AS subclassesJson`;
 
 export type ScanListQuery = {
   page?: number;
@@ -142,7 +147,7 @@ export async function saveScan(
         result.mislabeling.detected ? 1 : 0,
         result.mislabeling.title ?? null,
         result.mislabeling.message ?? null,
-        JSON.stringify(withoutLegacySustainability(result)),
+        JSON.stringify(withoutLegacySustainability(withValidSubclasses(result))),
         options?.isFavorite ? 1 : 0,
       ],
     );
@@ -178,7 +183,7 @@ export async function getAllScansForExport(): Promise<ScanExportEntry[]> {
       continue;
     }
     try {
-      const parsed = withoutLegacySustainability(JSON.parse(row.resultJson) as ScanResult);
+      const parsed = withoutLegacySustainability(withValidSubclasses(JSON.parse(row.resultJson) as ScanResult));
       const { imageUri: jsonImageUri, ...withoutImage } = parsed;
       results.push({
         scan: { ...withoutImage, createdAt: row.createdAt ?? parsed.createdAt },
@@ -219,7 +224,7 @@ export async function getScanById(scanId: string): Promise<ScanResult | undefine
   }
 
   try {
-    const parsed = withoutLegacySustainability(JSON.parse(row.resultJson) as ScanResult);
+    const parsed = withoutLegacySustainability(withValidSubclasses(JSON.parse(row.resultJson) as ScanResult));
     return {
       ...parsed,
       createdAt: row.createdAt ?? parsed.createdAt,
@@ -393,6 +398,24 @@ export async function getRecentScans(limit = 5): Promise<RecentScanPreview[]> {
   return rows.map((row) => rowToPreview(row));
 }
 
+// How careful History must be with a scan whose subclass matches are disputed or not confirmed.
+// With the subclass switches off (the shipped state) this is always 'none' and nothing changes.
+function readMaterialSafety(row: ScanRow, unsure: boolean): 'none' | 'caution' | 'unclear' {
+  if (!SUBCLASS_UI.enabled || !row.subclassesJson) {
+    return 'none';
+  }
+  try {
+    return resolveMaterialSafety({
+      ...SUBCLASS_UI,
+      dominantFabric: row.dominantFabric,
+      subclasses: JSON.parse(row.subclassesJson),
+      isUnsure: unsure,
+    }).safety;
+  } catch {
+    return 'none';
+  }
+}
+
 function rowToPreview(row: ScanRow, retentionDays = 30): RecentScanPreview {
   let compositionText = '';
   let liveMislabel = row.mislabelDetected === 1;
@@ -427,6 +450,14 @@ function rowToPreview(row: ScanRow, retentionDays = 30): RecentScanPreview {
     }
   }
 
+  // No "Not synthetic", "Label matches" or mismatch claim for a main fabric that is not confirmed.
+  const materialSafety = readMaterialSafety(row, unsure);
+  if (materialSafety !== 'none') {
+    fiberBadgeKind = null;
+    labelStatus = undefined;
+    liveMislabel = false;
+  }
+
   const deletedAt = row.deletedAt ?? null;
   const resolvedDate = resolveScanDate(
     row.createdAt,
@@ -446,6 +477,7 @@ function rowToPreview(row: ScanRow, retentionDays = 30): RecentScanPreview {
     fiberBadgeKind,
     unsure,
     unsureReason,
+    ...(materialSafety !== 'none' ? { materialSafety } : {}),
     closestCandidates,
     captureType: isCaptureType(row.resultCaptureType) ? row.resultCaptureType : null,
     materialCheckStatus:

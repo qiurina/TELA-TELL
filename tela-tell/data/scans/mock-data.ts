@@ -1,5 +1,6 @@
 import type { ImageSourcePropType } from 'react-native';
 
+import type { SupportedFabric } from '@/data/fabrics/fabrics';
 import type { GarmentCondition } from '@/data/scans/garment-condition';
 import type { UnsureReason } from '@/data/scans/scan-confidence';
 import type { FiberBadge } from '@/features/results/lib/fiber-badge';
@@ -92,6 +93,27 @@ export type ScanTesterFields = {
   garmentId?: string;
 };
 
+// Optional and not shown anywhere yet. Saved next to the main-fabric result, never inside
+// `compositions`. These are model prediction scores, not fiber composition.
+export type ScanSubclassItem = {
+  // Exact label from the 37-subclass taxonomy, "Parent/Name".
+  id: string;
+  name: string;
+  // Score inside the selected main fabric, 0 to 100.
+  score: number;
+};
+
+export type ScanSubclasses = {
+  // Which taxonomy the ids belong to; anything else is ignored.
+  taxonomyId: string;
+  // Version of the model that produced the scores.
+  modelVersion: string;
+  // The selected main fabric; must equal the scan's dominant fabric.
+  parent: SupportedFabric;
+  // Best first, 1 to 3 items.
+  items: ScanSubclassItem[];
+};
+
 export type ScanResult = {
   id: string;
   createdAt?: string;
@@ -105,6 +127,7 @@ export type ScanResult = {
   garmentCondition?: GarmentCondition;
   capture?: ScanCaptureMeta;
   testerFields?: ScanTesterFields;
+  subclasses?: ScanSubclasses;
   mislabeling: {
     detected: boolean;
     title: string;
@@ -133,6 +156,9 @@ export type RecentScanPreview = {
   labelStatus?: DeclaredLabelStatus;
   unsure?: boolean;
   unsureReason?: UnsureReason | null;
+  // Set only when the material is unclear or not confirmed. The card then shows no "Not synthetic"
+  // or "Label matches" claim and calls the result a possible AI match.
+  materialSafety?: 'caution' | 'unclear';
   closestCandidates?: { material: string; percentage: number }[];
   captureType?: CaptureType | null;
   materialCheckStatus?: MaterialCheckStatus;
