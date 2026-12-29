@@ -80,11 +80,13 @@ describe('ScanHistoryCard for an unclear material', () => {
     expect(shown).not.toContain('Not synthetic');
     expect(shown).not.toContain('Label matches');
     expect(shown).not.toContain('Synthetic');
-    expect(shown.filter((text) => text === 'Material unclear').length).toBe(2);
+    expect(shown).toContain('Material unclear');
+    expect(shown).toContain('Check care tag');
   });
 
   it('removes a mismatch claim too, since it rests on an unconfirmed fabric', async () => {
     const shown = await texts({ ...unclear, labelStatus: 'mismatch', mislabeling: true });
+    expect(shown).not.toContain('Differs from label');
     expect(shown).not.toContain('Label Mismatch');
   });
 
@@ -107,16 +109,16 @@ describe('ScanHistoryCard for an unclear material', () => {
 });
 
 describe('ScanHistoryCard for a material that is not confirmed', () => {
-  it('shows the fabric as not confirmed and a "Not confirmed" pill instead of the claims', async () => {
+  it('shows the fabric as a possible match and a "Check care tag" pill instead of unconfirmed claims', async () => {
     const shown = await texts({
       ...base,
       primaryFabric: 'Silk',
       composition: 'Silk 90% · Cotton 10%',
       materialSafety: 'caution',
     });
-    expect(shown).toContain('Silk (not confirmed)');
-    expect(shown).toContain('Possible match: Silk 90% · Cotton 10%');
-    expect(shown).toContain('Not confirmed');
+    expect(shown).toContain('Possible Silk');
+    expect(shown).toContain('Silk 90% · Cotton 10%');
+    expect(shown).toContain('Check care tag');
     expect(shown).not.toContain('Not synthetic');
     expect(shown).not.toContain('Label matches');
   });

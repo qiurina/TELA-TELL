@@ -1,17 +1,27 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { ScrollView, StyleSheet, View, ActivityIndicator } from 'react-native';
 import { NotFoundFallback } from '@/components/ui/not-found-fallback';
 
 
 import { RecommendationsContent } from '@/features/recommendations/components/recommendations-content';
+import { ResultAdviceBlocked } from '@/features/results/components/result-advice-blocked';
 import { ResultsScreenHeader } from '@/features/results/components/results-screen-header';
 import { BrandColors } from '@/constants/brand';
 import { useScanResult } from '@/features/results/hooks/use-scan-result';
+import { resolveResultAdviceGate } from '@/features/results/lib/result-advice-gate';
 
 export default function RecommendationsScreen() {
   const { scanId } = useLocalSearchParams<{ scanId: string | string[] }>();
-  const { result, isLoading } = useScanResult(scanId);
+  const { scanId: resolvedScanId, result, isLoading } = useScanResult(scanId);
   const router = useRouter();
+
+  const handleBack = () => {
+    if (typeof router.canGoBack === 'function' && !router.canGoBack() && resolvedScanId) {
+      router.replace(`/results/${resolvedScanId}` as Href);
+      return;
+    }
+    router.back();
+  };
 
   if (isLoading) {
     return (
@@ -27,9 +37,26 @@ export default function RecommendationsScreen() {
     );
   }
 
+  const gate = resolveResultAdviceGate(result);
+  if (!gate.allowed || gate.syntheticMaterial) {
+    const blocked = !gate.allowed
+      ? { title: gate.title, message: gate.message }
+      : { title: gate.syntheticMaterial!.label, message: gate.syntheticMaterial!.reason };
+    return (
+      <View style={styles.root}>
+        <ResultsScreenHeader title="Eco Tips" onBack={handleBack} />
+        <ResultAdviceBlocked
+          scanId={resolvedScanId}
+          title={blocked.title}
+          message={blocked.message}
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
-      <ResultsScreenHeader title="Eco Tips" onBack={() => router.back()} />
+      <ResultsScreenHeader title="Eco Tips" onBack={handleBack} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

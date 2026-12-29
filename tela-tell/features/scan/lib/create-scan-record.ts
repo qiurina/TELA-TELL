@@ -1,4 +1,5 @@
 import type { ScanResult } from '@/data/scans/mock-data';
+import type { ReliabilityOptions } from '@/data/scans/scan-confidence';
 import { resolveFabricAlias, type SupportedFabric } from '@/data/fabrics/fabrics';
 import { evaluateDeclaredLabel } from '@/features/scan/lib/declared-label';
 import { formatScanDisplayTime, formatScannedAtDate } from '@/features/scan/lib/scan-timestamp';
@@ -22,8 +23,9 @@ export function buildMislabeling(
   dominantFabric: string,
   sellerLabel: string | null,
   compositions: { material: string; percentage: number }[] = [],
+  reliabilityOptions?: ReliabilityOptions,
 ): ScanResult['mislabeling'] {
-  const check = evaluateDeclaredLabel(dominantFabric, sellerLabel, compositions);
+  const check = evaluateDeclaredLabel(dominantFabric, sellerLabel, compositions, reliabilityOptions);
   if (check.status !== 'mismatch') {
     return { detected: false, title: '', message: '' };
   }
@@ -83,7 +85,9 @@ export async function createScanRecord(input: CreateScanRecordInput): Promise<Sc
     scannedAt: formatScanDisplayTime(now),
     scannedAtDate: formatScannedAtDate(now),
     sellerLabel: sellerLabel ?? undefined,
-    mislabeling: buildMislabeling(base.dominantFabric, sellerLabel, base.compositions),
+    mislabeling: buildMislabeling(base.dominantFabric, sellerLabel, base.compositions, {
+      hierarchicalDisagreement: base.subclasses?.hierarchicalDisagreement === true,
+    }),
     capture: buildCaptureMeta(input.capture, classification),
   };
 }

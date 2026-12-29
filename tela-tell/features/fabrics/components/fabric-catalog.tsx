@@ -3,7 +3,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { ChevronRight, Search, Shield } from '@/components/ui/lucide-icons';
+import { ChevronRight, Search } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
 import { faintCardShadow } from '@/constants/shadows';
@@ -16,34 +16,48 @@ import {
   type SupportedFabric,
 } from '@/data/fabrics/fabrics';
 import {
-  getFiberHealthRiskLabel,
-  getFiberHealthRiskLevel,
-  type HealthRiskLevel,
-} from '@/data/fabrics/synthetic-health-risk';
+  formatSubtypePreview,
+  getFabricSubtypes,
+} from '@/features/fabrics/lib/fabric-subtypes';
 
-const RISK_CHIP_COLORS: Record<HealthRiskLevel, { text: string; background: string; border: string }> = {
-  low: { text: '#15803D', background: '#F0FDF4', border: '#BBF7D0' },
-  moderate: { text: '#B45309', background: '#FFFBEB', border: '#FDE68A' },
-  high: { text: '#B91C1C', background: '#FEF2F2', border: '#FECACA' },
+const CATEGORY_PILL_LABELS: Record<FabricCategory, string> = {
+  Natural: 'Natural',
+  Synthetic: 'Synthetic',
+  'Semi-synthetic': 'Semi-synthetic',
+  'Animal material': 'Animal / Faux',
+  'Philippine native': 'Philippine',
 };
 
-const CATEGORY_ORDER: FabricCategory[] = [
-  'Natural',
-  'Synthetic',
-  'Semi-synthetic',
-  'Animal material',
-  'Philippine native',
+type CatalogGroupKey = 'natural' | 'synthetic' | 'other';
+type CatalogFilter = 'all' | CatalogGroupKey;
+
+const CATALOG_GROUPS: {
+  key: CatalogGroupKey;
+  title: string;
+  fabrics: readonly SupportedFabric[];
+}[] = [
+  {
+    key: 'natural',
+    title: 'NATURAL',
+    fabrics: ['Cotton', 'Linen', 'Wool', 'Silk', 'Abaca'],
+  },
+  {
+    key: 'synthetic',
+    title: 'SYNTHETIC',
+    fabrics: ['Polyester', 'Nylon', 'Acrylic', 'Spandex'],
+  },
+  {
+    key: 'other',
+    title: 'PROCESSED & HIDE / FAUX',
+    fabrics: ['Rayon', 'Leather', 'Suede'],
+  },
 ];
 
-type CategoryFilter = 'All' | FabricCategory;
-
-const FILTER_OPTIONS: { value: CategoryFilter; label: string }[] = [
-  { value: 'All', label: 'All' },
-  { value: 'Natural', label: 'Natural' },
-  { value: 'Synthetic', label: 'Synthetic' },
-  { value: 'Semi-synthetic', label: 'Semi-synthetic' },
-  { value: 'Animal material', label: 'Animal' },
-  { value: 'Philippine native', label: 'Philippine' },
+const FILTER_OPTIONS: { value: CatalogFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'natural', label: 'Natural' },
+  { value: 'synthetic', label: 'Synthetic' },
+  { value: 'other', label: 'Other' },
 ];
 
 function matchesFabricSearch(fabric: SupportedFabric, query: string) {
@@ -54,13 +68,15 @@ function matchesFabricSearch(fabric: SupportedFabric, query: string) {
   }
 
   const reference = FABRIC_REFERENCES[fabric];
-  const category = FABRIC_REGISTRY.find((item) => item.name === fabric)?.category ?? '';
+  const subtypeMatch = getFabricSubtypes(fabric).some((item) =>
+    item.name.toLowerCase().includes(trimmed),
+  );
 
   return (
     fabric.toLowerCase().includes(trimmed) ||
-    category.toLowerCase().includes(trimmed) ||
     reference.lookFor.toLowerCase().includes(trimmed) ||
-    reference.textureNote.toLowerCase().includes(trimmed)
+    reference.textureNote.toLowerCase().includes(trimmed) ||
+    subtypeMatch
   );
 }
 
@@ -76,7 +92,7 @@ function FabricSearchBar({
       <Search size={16} color={BrandColors.textMuted} strokeWidth={2} />
       <TextInput
         style={styles.searchInput}
-        placeholder="Search fibers..."
+        placeholder="Search fibers or fabric types..."
         placeholderTextColor={BrandColors.textMuted}
         value={value}
         onChangeText={onChangeText}
@@ -93,8 +109,8 @@ function CategoryFilterBar({
   selected,
   onSelect,
 }: {
-  selected: CategoryFilter;
-  onSelect: (value: CategoryFilter) => void;
+  selected: CatalogFilter;
+  onSelect: (value: CatalogFilter) => void;
 }) {
   return (
     <ScrollView
@@ -105,7 +121,6 @@ function CategoryFilterBar({
       contentContainerStyle={styles.filterRow}>
       {FILTER_OPTIONS.map(({ value, label }) => {
         const isSelected = selected === value;
-        const categoryStyle = value !== 'All' ? FABRIC_CATEGORY_COLORS[value] : null;
 
         return (
           <Pressable
@@ -113,13 +128,7 @@ function CategoryFilterBar({
             onPress={() => onSelect(value)}
             style={({ pressed }) => [
               styles.filterPill,
-              isSelected && value === 'All' && styles.filterPillAllActive,
-              isSelected &&
-                categoryStyle && {
-                  backgroundColor: categoryStyle.background,
-                  borderColor: categoryStyle.border,
-                },
-              !isSelected && styles.filterPillInactive,
+              isSelected ? styles.filterPillActive : styles.filterPillInactive,
               pressed && styles.filterPillPressed,
             ]}
             accessibilityRole="button"
@@ -127,9 +136,7 @@ function CategoryFilterBar({
             <Text
               style={[
                 styles.filterPillText,
-                isSelected && value === 'All' && styles.filterPillTextAllActive,
-                isSelected && categoryStyle && { color: categoryStyle.text },
-                !isSelected && styles.filterPillTextInactive,
+                isSelected ? styles.filterPillTextActive : styles.filterPillTextInactive,
               ]}>
               {label}
             </Text>
@@ -145,9 +152,9 @@ function FabricCard({ fabric }: { fabric: SupportedFabric }) {
   const reference = FABRIC_REFERENCES[fabric];
   const category = FABRIC_REGISTRY.find((item) => item.name === fabric)?.category;
   const categoryStyle = category ? FABRIC_CATEGORY_COLORS[category] : null;
-  const riskLevel = getFiberHealthRiskLevel(fabric);
-  const riskLabel = riskLevel === 'low' ? getFiberHealthRiskLabel(fabric) : `Est. ${getFiberHealthRiskLabel(fabric)}`;
-  const riskStyle = RISK_CHIP_COLORS[riskLevel];
+  const subtypes = getFabricSubtypes(fabric);
+  const subtypePreview = formatSubtypePreview(subtypes, fabric);
+  const countText = subtypes.length === 1 ? '1 type' : `${subtypes.length} types`;
 
   const handlePress = () => {
     router.push(`/(tabs)/fabrics/${getFiberSlug(fabric)}` as Href);
@@ -167,80 +174,67 @@ function FabricCard({ fabric }: { fabric: SupportedFabric }) {
       />
 
       <View style={styles.copyColumn}>
-        <Text style={styles.fabricName}>{fabric}</Text>
-
-        <View style={styles.metaPills}>
-          {categoryStyle && category ? (
-            <View
-              style={[
-                styles.metaPill,
-                {
-                  backgroundColor: categoryStyle.background,
-                  borderColor: categoryStyle.border,
-                },
-              ]}>
-              <Text
-                numberOfLines={1}
-                style={[styles.metaPillText, { color: categoryStyle.text }]}>
-                {FILTER_OPTIONS.find((option) => option.value === category)?.label ?? category}
-              </Text>
-            </View>
-          ) : null}
-          <View
-            style={[
-              styles.metaPill,
-              { backgroundColor: riskStyle.background, borderColor: riskStyle.border },
-            ]}
-            accessibilityLabel={`Estimated microplastic shedding: ${riskLabel}`}>
-            <Shield size={9} color={riskStyle.text} strokeWidth={2.5} />
-            <Text numberOfLines={1} style={[styles.metaPillText, { color: riskStyle.text }]}>
-              {riskLabel}
-            </Text>
-          </View>
+        <View style={styles.titleRow}>
+          <Text style={styles.fabricName}>{fabric}</Text>
+          <Text style={styles.typeCount}>{`· ${countText}`}</Text>
         </View>
 
+        {category && categoryStyle ? (
+          <View
+            style={[
+              styles.categoryPill,
+              {
+                backgroundColor: categoryStyle.background,
+                borderColor: categoryStyle.border,
+              },
+            ]}>
+            <Text style={[styles.categoryPillText, { color: categoryStyle.text }]}>
+              {CATEGORY_PILL_LABELS[category]}
+            </Text>
+          </View>
+        ) : null}
+
         <Text style={styles.detailText} numberOfLines={2}>
-          {reference.lookFor}
+          {subtypePreview || reference.lookFor}
         </Text>
       </View>
 
-      <ChevronRight size={14} color={BrandColors.textMuted} strokeWidth={2.25} />
+      <ChevronRight size={15} color={BrandColors.textMuted} strokeWidth={2.25} />
     </Pressable>
   );
 }
 
 export function FabricCatalog() {
-  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All');
+  const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const grouped = useMemo(
     () =>
-      CATEGORY_ORDER.filter(
-        (category) => selectedCategory === 'All' || category === selectedCategory,
+      CATALOG_GROUPS.filter(
+        (group) => selectedFilter === 'all' || selectedFilter === group.key,
       )
-        .map((category) => ({
-          category,
-          fabrics: FABRIC_REGISTRY.filter((fabric) => fabric.category === category)
-            .map((fabric) => fabric.name as SupportedFabric)
-            .filter((fabric) => matchesFabricSearch(fabric, searchQuery)),
+        .map((group) => ({
+          key: group.key,
+          title: group.title,
+          fabrics: group.fabrics.filter((fabric) => matchesFabricSearch(fabric, searchQuery)),
         }))
         .filter((section) => section.fabrics.length > 0),
-    [searchQuery, selectedCategory],
+    [searchQuery, selectedFilter],
   );
 
   return (
     <View style={styles.root}>
       <FabricSearchBar value={searchQuery} onChangeText={setSearchQuery} />
-      <CategoryFilterBar selected={selectedCategory} onSelect={setSelectedCategory} />
+      <CategoryFilterBar selected={selectedFilter} onSelect={setSelectedFilter} />
       {grouped.length > 0 ? (
-        grouped.map(({ category, fabrics }) => (
-          <View key={category} style={styles.section}>
-            {selectedCategory === 'All' ? (
-              <Text style={styles.sectionLabel}>{category.toUpperCase()}</Text>
+        grouped.map(({ key, title, fabrics }) => (
+          <View key={key} style={styles.section}>
+            {selectedFilter === 'all' ? (
+              <Text style={styles.sectionLabel}>{title}</Text>
             ) : null}
             <View style={styles.list}>
               {fabrics.map((fabric) => (
-                <FabricCard key={fabric} fabric={fabric as SupportedFabric} />
+                <FabricCard key={fabric} fabric={fabric} />
               ))}
             </View>
           </View>
@@ -260,7 +254,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: BrandColors.white,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: BrandColors.border,
@@ -278,7 +272,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingBottom: 4,
+    paddingBottom: 2,
   },
   filterScroll: {
     flexGrow: 0,
@@ -286,17 +280,17 @@ const styles = StyleSheet.create({
   },
   filterPill: {
     borderRadius: 999,
-    paddingHorizontal: 14,
+    paddingHorizontal: 15,
     paddingVertical: 7,
     borderWidth: 1,
     alignSelf: 'center',
     flexShrink: 0,
   },
   filterPillInactive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: BrandColors.white,
     borderColor: BrandColors.border,
   },
-  filterPillAllActive: {
+  filterPillActive: {
     backgroundColor: BrandColors.primary,
     borderColor: BrandColors.primary,
   },
@@ -305,26 +299,26 @@ const styles = StyleSheet.create({
   },
   filterPillText: {
     fontFamily: Fonts.semiBold,
-    fontSize: 12,
+    fontSize: 12.5,
     letterSpacing: 0.2,
   },
   filterPillTextInactive: {
     color: BrandColors.textMuted,
   },
-  filterPillTextAllActive: {
+  filterPillTextActive: {
     color: BrandColors.white,
   },
   section: {
-    gap: 12,
+    gap: 10,
   },
   sectionLabel: {
     fontFamily: Fonts.semiBold,
-    fontSize: 11,
-    letterSpacing: 1,
+    fontSize: 11.5,
+    letterSpacing: 0.8,
     color: BrandColors.textMuted,
   },
   list: {
-    gap: 12,
+    gap: 10,
   },
   card: {
     flexDirection: 'row',
@@ -333,56 +327,55 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: BrandColors.border,
+    borderColor: BrandColors.borderLight,
     gap: 12,
   },
   referenceImage: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: BrandColors.borderLight,
-    backgroundColor: BrandColors.lavenderCard,
+    backgroundColor: BrandColors.inputBackground,
     flexShrink: 0,
   },
   copyColumn: {
     flex: 1,
-    gap: 4,
+    gap: 5,
     minWidth: 0,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 5,
   },
   fabricName: {
     fontFamily: Fonts.bold,
     fontSize: 15,
     color: BrandColors.text,
   },
-  metaPills: {
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    alignItems: 'center',
-    gap: 4,
+  typeCount: {
+    fontFamily: Fonts.medium,
+    fontSize: 12,
+    color: BrandColors.textMuted,
   },
-  metaPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-    gap: 3,
+  categoryPill: {
+    alignSelf: 'flex-start',
     borderRadius: 999,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
     borderWidth: 1,
   },
-  metaPillText: {
+  categoryPillText: {
     fontFamily: Fonts.semiBold,
-    fontSize: 9,
+    fontSize: 10,
     letterSpacing: 0.2,
-    flexShrink: 1,
   },
   detailText: {
-    fontFamily: Fonts.medium,
-    fontSize: 12,
-    lineHeight: 16,
+    fontFamily: Fonts.regular,
+    fontSize: 12.5,
+    lineHeight: 17,
     color: BrandColors.textMuted,
-    marginTop: 2,
   },
   emptyText: {
     fontFamily: Fonts.regular,
@@ -393,6 +386,6 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
   },
   pressed: {
-    opacity: 0.88,
+    opacity: 0.85,
   },
 });

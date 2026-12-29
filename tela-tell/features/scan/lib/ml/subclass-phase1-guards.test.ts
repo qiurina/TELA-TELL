@@ -37,11 +37,13 @@ const MODEL_CONFIG = 'features/scan/lib/ml/model-config.ts';
 const INTERPRET_OUTPUT = 'features/scan/lib/ml/interpret-output.ts';
 const CARD_MODEL = 'features/results/lib/subclass-card-model.ts';
 const CARD = 'features/results/components/subclass-card.tsx';
+const ADVICE_GATE = 'features/results/lib/result-advice-gate.ts';
 
 // Safety work: one shared decision, plus the sensitivity caution shown for flagged results.
 const MATERIAL_SAFETY = 'features/scan/lib/material-safety.ts';
 const SENSITIVITY_LOGIC = 'features/results/lib/sensitivity-caution.ts';
 const SENSITIVITY_SECTION = 'features/results/components/sensitivity-caution-section.tsx';
+const FABRIC_SUBTYPES = 'features/fabrics/lib/fabric-subtypes.ts';
 
 // Settings → About: says which model the app is set up for.
 const MODEL_INFO = 'features/profile/lib/model-info.ts';
@@ -65,7 +67,9 @@ const MAY_MENTION_SUBCLASSES = [
   INTERPRET_OUTPUT,
   CARD_MODEL,
   CARD,
+  ADVICE_GATE,
   MATERIAL_SAFETY,
+  FABRIC_SUBTYPES,
   MODEL_INFO,
   MODEL_FILE,
   CREATE_SCAN_RECORD,
@@ -140,6 +144,7 @@ describe('who may use the 37-subclass code', () => {
     expect(importersOf(/lib\/ml\/(taxonomy|subclass-scores|material-caveats)['"]/, PHASE1_MODULES)).toEqual(
       [
         CARD_MODEL,
+        FABRIC_SUBTYPES,
         INTERPRET_OUTPUT,
         MATERIAL_SAFETY,
         MODEL_CONFIG,
@@ -168,16 +173,14 @@ describe('who may use the 37-subclass code', () => {
     );
   });
 
-  it('lets only the card model, History data and the sensitivity caution use the shared safety decision', () => {
+  it('lets only the card model and the sensitivity caution use the shared safety decision directly', () => {
     expect(importersOf(/lib\/material-safety['"]/, [MATERIAL_SAFETY])).toEqual(
-      [CARD_MODEL, DB_SCANS, SENSITIVITY_LOGIC, SENSITIVITY_SECTION].sort(),
+      [CARD_MODEL, SENSITIVITY_LOGIC, SENSITIVITY_SECTION].sort(),
     );
   });
 
-  it('lets only the Results screen use the sensitivity caution section', () => {
-    expect(importersOf(/components\/sensitivity-caution-section['"]/, [SENSITIVITY_SECTION])).toEqual([
-      RESULTS_SCREEN,
-    ]);
+  it('keeps the sensitivity caution section unused on Results while keeping its logic private', () => {
+    expect(importersOf(/components\/sensitivity-caution-section['"]/, [SENSITIVITY_SECTION])).toEqual([]);
     expect(importersOf(/lib\/sensitivity-caution['"]/, [SENSITIVITY_LOGIC])).toEqual([SENSITIVITY_SECTION]);
   });
 
@@ -185,9 +188,9 @@ describe('who may use the 37-subclass code', () => {
     expect(importersOf(/ml\/interpret-output['"]/, [INTERPRET_OUTPUT])).toEqual([MODEL_FILE]);
   });
 
-  it('lets only the loader, the interpreter, History data, the Results screen and the About card read the switches', () => {
+  it('lets only the loader, the interpreter, the Results screen, the Results advice gate and the About card read the switches', () => {
     expect(importersOf(/ml\/model-config['"]/, [MODEL_CONFIG])).toEqual(
-      [RESULTS_SCREEN, INTERPRET_OUTPUT, MODEL_FILE, DB_SCANS, MODEL_INFO, MODEL_INFO_CARD].sort(),
+      [RESULTS_SCREEN, ADVICE_GATE, INTERPRET_OUTPUT, MODEL_FILE, MODEL_INFO, MODEL_INFO_CARD].sort(),
     );
   });
 
@@ -196,9 +199,9 @@ describe('who may use the 37-subclass code', () => {
     expect(importersOf(/lib\/model-info['"]/, [MODEL_INFO])).toEqual([MODEL_INFO_CARD]);
   });
 
-  it('lets only the Results screen use the subclass card and its model', () => {
+  it('lets only the Results screen and Results advice gate use the subclass card and its model', () => {
     expect(importersOf(/components\/subclass-card['"]/, [CARD])).toEqual([RESULTS_SCREEN]);
-    expect(importersOf(/lib\/subclass-card-model['"]/, [CARD_MODEL])).toEqual([CARD, RESULTS_SCREEN].sort());
+    expect(importersOf(/lib\/subclass-card-model['"]/, [CARD_MODEL])).toEqual([CARD, RESULTS_SCREEN, ADVICE_GATE].sort());
   });
 
   it('does not mention subclasses in History, advice, preferences or the scan screens', () => {

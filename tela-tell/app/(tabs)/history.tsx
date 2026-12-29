@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,6 +10,7 @@ import {
   Text,
   TextInput,
   View,
+  type ImageSourcePropType,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,6 +32,7 @@ import {
 } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
+import { faintCardShadow } from '@/constants/shadows';
 import type { RecentScanPreview } from '@/data/scans/mock-data';
 import {
   deleteScan,
@@ -42,10 +45,9 @@ import {
 
 const SEARCH_DEBOUNCE_MS = 300;
 const EMPTY_STATS: ScanStats = { total: 0, mislabeled: 0, synthetic: 0 };
-const ALERT_RED = '#dc2626';
-const SYNTHETIC_AMBER = '#b45309';
-const SYNTHETIC_TINT = '#FFFBEB';
-const ALERT_TINT = '#FEF2F2';
+const ALERT_RED = '#DC2626';
+const SYNTHETIC_AMBER = '#B45309';
+const EMPTY_ART = require('@/assets/images/analyzefabric.png') as ImageSourcePropType;
 
 export default function HistoryScreen() {
   const router = useRouter();
@@ -213,33 +215,64 @@ export default function HistoryScreen() {
   const listHeader = (
       <View>
         <View style={styles.statsRow}>
-          <View style={[styles.statTile, { backgroundColor: BrandColors.lavenderCard }]}>
+          <LinearGradient
+            colors={['#E2F3F5', '#F4FAFB']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.statTile, styles.statTileTeal, faintCardShadow()]}>
+            <View style={styles.statWatermark} pointerEvents="none">
+              <ScanLine size={40} color="rgba(58, 119, 146, 0.08)" strokeWidth={1.75} />
+            </View>
             <View style={styles.statTop}>
-              <ScanLine size={15} color={BrandColors.primaryDark} strokeWidth={2.25} />
-              <Text style={[styles.statValue, { color: BrandColors.primaryDark }]}>{stats.total}</Text>
+              <View style={[styles.statIconWrap, { backgroundColor: '#DCF3F1' }]}>
+                <ScanLine size={14} color={BrandColors.primaryDark} strokeWidth={2.25} />
+              </View>
+              <Text style={[styles.statValue, { color: BrandColors.primaryDark }]}>
+                {stats.total}
+              </Text>
             </View>
             <Text style={styles.statLabel} numberOfLines={1}>
               Scans
             </Text>
-          </View>
-          <View style={[styles.statTile, { backgroundColor: SYNTHETIC_TINT }]}>
+          </LinearGradient>
+
+          <LinearGradient
+            colors={['#FEF1D7', '#FFFBF2']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.statTile, styles.statTileAmber, faintCardShadow()]}>
+            <View style={styles.statWatermark} pointerEvents="none">
+              <ShieldAlert size={40} color="rgba(180, 83, 9, 0.08)" strokeWidth={1.75} />
+            </View>
             <View style={styles.statTop}>
-              <ShieldAlert size={15} color={SYNTHETIC_AMBER} strokeWidth={2.25} />
+              <View style={[styles.statIconWrap, { backgroundColor: '#FDECC8' }]}>
+                <ShieldAlert size={14} color={SYNTHETIC_AMBER} strokeWidth={2.25} />
+              </View>
               <Text style={[styles.statValue, { color: SYNTHETIC_AMBER }]}>{stats.synthetic}</Text>
             </View>
             <Text style={styles.statLabel} numberOfLines={1}>
               Synthetic
             </Text>
-          </View>
-          <View style={[styles.statTile, { backgroundColor: ALERT_TINT }]}>
+          </LinearGradient>
+
+          <LinearGradient
+            colors={['#FEECEB', '#FFF9F8']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.statTile, styles.statTileCoral, faintCardShadow()]}>
+            <View style={styles.statWatermark} pointerEvents="none">
+              <TriangleAlert size={40} color="rgba(220, 38, 38, 0.08)" strokeWidth={1.75} />
+            </View>
             <View style={styles.statTop}>
-              <TriangleAlert size={15} color={ALERT_RED} strokeWidth={2.25} />
+              <View style={[styles.statIconWrap, { backgroundColor: '#FDE2E1' }]}>
+                <TriangleAlert size={14} color={ALERT_RED} strokeWidth={2.25} />
+              </View>
               <Text style={[styles.statValue, { color: ALERT_RED }]}>{stats.mislabeled}</Text>
             </View>
             <Text style={styles.statLabel} numberOfLines={1}>
               Label flags
             </Text>
-          </View>
+          </LinearGradient>
         </View>
 
         <Text style={styles.sectionLabel}>ALL SCANS</Text>
@@ -348,11 +381,24 @@ export default function HistoryScreen() {
                   <ActivityIndicator color={BrandColors.primary} />
                 </View>
               ) : error ? null : (
-                <Text style={styles.emptyText}>
-                  {isFiltered
-                    ? 'No scans match your search or filter.'
-                    : 'No scans yet. Analyze a fabric to start your history.'}
-                </Text>
+                <View style={[styles.emptyCard, faintCardShadow()]}>
+                  {!isFiltered ? (
+                    <Image
+                      source={EMPTY_ART}
+                      style={styles.emptyImage}
+                      contentFit="contain"
+                      accessible={false}
+                    />
+                  ) : null}
+                  <Text style={styles.emptyTitle}>
+                    {isFiltered ? 'No matching scans' : 'No scans yet'}
+                  </Text>
+                  <Text style={styles.emptyText}>
+                    {isFiltered
+                      ? 'No scans match your search or date filter.'
+                      : 'Analyze a fabric to start building your scan history.'}
+                  </Text>
+                </View>
               )
             }
             ListFooterComponent={
@@ -489,21 +535,45 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 18,
+    gap: 10,
+    marginBottom: 20,
   },
   statTile: {
     flex: 1,
-    alignItems: 'center',
-    gap: 2,
-    borderRadius: 14,
+    alignItems: 'flex-start',
+    gap: 8,
+    borderRadius: 16,
+    borderWidth: 1,
     paddingVertical: 12,
-    paddingHorizontal: 6,
+    paddingHorizontal: 11,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  statTileTeal: {
+    borderColor: '#C9E5EA',
+  },
+  statTileAmber: {
+    borderColor: '#F2DDB5',
+  },
+  statTileCoral: {
+    borderColor: '#F8D0CC',
+  },
+  statWatermark: {
+    position: 'absolute',
+    right: -6,
+    bottom: -6,
   },
   statTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+  },
+  statIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statValue: {
     fontFamily: Fonts.bold,
@@ -511,8 +581,8 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   statLabel: {
-    fontFamily: Fonts.medium,
-    fontSize: 12,
+    fontFamily: Fonts.semiBold,
+    fontSize: 11.5,
     color: BrandColors.textMuted,
   },
   sectionLabel: {
@@ -530,8 +600,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: BrandColors.border,
-    backgroundColor: BrandColors.white,
+    borderColor: BrandColors.borderLight,
+    backgroundColor: '#F7FAFB',
   },
   searchInput: {
     flex: 1,
@@ -548,14 +618,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  emptyCard: {
+    marginTop: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: BrandColors.borderLight,
+    backgroundColor: BrandColors.white,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyImage: {
+    width: 64,
+    height: 64,
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 15,
+    color: BrandColors.text,
+    textAlign: 'center',
+  },
   emptyText: {
     fontFamily: Fonts.regular,
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 19,
     color: BrandColors.textMuted,
     textAlign: 'center',
-    paddingVertical: 24,
-    marginTop: 12,
   },
   errorBox: {
     alignItems: 'center',

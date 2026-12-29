@@ -49,29 +49,27 @@ async function texts(): Promise<string[]> {
 }
 
 describe('ModelInfoCard in Settings → About', () => {
-  it('shows the original 12-class model and its version by default', async () => {
+  it('shows the standard 12-fabric model and its build by default', async () => {
     const shown = await texts();
     expect(shown).toEqual(
-      expect.arrayContaining(['Model', 'Configured model', 'Original 12-class model', 'Version', 'efficientnet-lite0-grayscale-6a47bf37']),
+      expect.arrayContaining(['Scanner', 'Standard 12-fabric model', 'Build', 'efficientnet-lite0-grayscale-6a47bf37']),
     );
-    expect(shown.join('\n')).not.toMatch(/37-subclass|development/i);
-    expect(shown).toContain(MODEL_INFO_COPY.settingNote);
+    expect(shown.join('\n')).not.toMatch(/37-fabric|preview|testing/i);
   });
 
-  it('shows the development 37-subclass model, its version and a testing-only note when that is configured', async () => {
+  it('shows the preview 37-fabric model, its build and a short testing note when configured', async () => {
     mockMode = 'sub37';
     mockPlan = { mode: 'sub37', version: DEV_VERSION, loadAsset: () => 1 };
     const shown = await texts();
-    expect(shown).toEqual(expect.arrayContaining(['Development 37-subclass model', DEV_VERSION]));
+    expect(shown).toEqual(expect.arrayContaining(['Preview 37-fabric model', DEV_VERSION]));
     expect(shown).toContain(MODEL_INFO_COPY.developmentNote);
-    expect(shown).toContain(MODEL_INFO_COPY.settingNote);
-    expect(shown).not.toContain('Original 12-class model');
+    expect(shown).not.toContain('Standard 12-fabric model');
   });
 
-  it('says the original is used when the development model was asked for but is not available', async () => {
+  it('says the standard model is used when the preview model was asked for but is not available', async () => {
     mockMode = 'sub37';
     const shown = await texts();
-    expect(shown).toContain('Original 12-class model');
+    expect(shown).toContain('Standard 12-fabric model');
     expect(shown).toContain(MODEL_INFO_COPY.unavailableNote);
     expect(shown.join('\n')).not.toContain(DEV_VERSION);
   });
@@ -81,7 +79,7 @@ describe('ModelInfoCard in Settings → About', () => {
       mockMode = setting === 'legacy' ? 'legacy12' : 'sub37';
       mockPlan =
         setting === 'sub37' ? { mode: 'sub37', version: DEV_VERSION, loadAsset: () => 1 } : { mode: 'legacy12' };
-      const shown = (await texts()).filter((text) => text !== MODEL_INFO_COPY.settingNote).join('\n');
+      const shown = (await texts()).join('\n');
       expect(shown).not.toMatch(/\bloaded\b|running|working|ready|active|verified|approved|accurate/i);
       await act(async () => {
         renderer?.unmount();
@@ -98,8 +96,8 @@ describe('ModelInfoCard in Settings → About', () => {
       .map((node) => node.props.accessibilityLabel);
     // the test renderer lists a View once as the component and once as the native view
     expect([...new Set(labels)]).toEqual([
-      'Configured model: Development 37-subclass model',
-      `Version: ${DEV_VERSION}`,
+      'Scanner: Preview 37-fabric model',
+      `Build: ${DEV_VERSION}`,
     ]);
   });
 });

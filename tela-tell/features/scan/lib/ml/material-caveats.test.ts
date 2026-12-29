@@ -8,8 +8,8 @@ import {
 } from '@/features/scan/lib/ml/material-caveats';
 import { SUB37_TAXONOMY } from '@/features/scan/lib/ml/taxonomy';
 
-const WITHHELD = ['Leather/Leatherette', 'Silk/Synthetic Silk Velvet', 'Suede/Suede Gamusa'];
-const CAUTION = ['Silk/Charmeuse Silk', 'Silk/Satin Silk', 'Wool/Wool Felt'];
+const SYNTHETIC_SUBCLASSES = ['Leather/Leatherette', 'Silk/Synthetic Silk Velvet', 'Suede/Suede Gamusa'];
+const LOOK_ALIKE = ['Silk/Charmeuse Silk', 'Silk/Satin Silk', 'Wool/Wool Felt'];
 
 describe('material caveats', () => {
   it('has one entry for every one of the 37 subclasses and nothing else', () => {
@@ -25,81 +25,83 @@ describe('material caveats', () => {
     }
   });
 
-  it('puts exactly the three disputed subclasses in the "Material unclear" tier', () => {
-    const withheld = [...MATERIAL_CAVEATS.values()]
-      .filter((caveat) => caveat.advice === 'withhold')
+  it('marks the three synthetic-under-natural/animal subclasses with syntheticMaterial overrides', () => {
+    const syntheticIds = [...MATERIAL_CAVEATS.values()]
+      .filter((caveat) => caveat.syntheticMaterial !== null)
       .map((caveat) => caveat.subclassId)
       .sort();
-    expect(withheld).toEqual(WITHHELD);
+    expect(syntheticIds).toEqual(SYNTHETIC_SUBCLASSES);
   });
 
-  it('puts exactly Charmeuse Silk, Satin Silk and Wool Felt in the middle caution tier', () => {
-    const caution = [...MATERIAL_CAVEATS.values()]
-      .filter((caveat) => caveat.advice === 'caution')
+  it('keeps Charmeuse Silk, Satin Silk and Wool Felt non-blocking (caveat) with possible synthetic look-alike notes', () => {
+    const lookAlikes = [...MATERIAL_CAVEATS.values()]
+      .filter((caveat) => caveat.syntheticCaution === 'possible' && caveat.advice === 'caveat')
       .map((caveat) => caveat.subclassId)
       .sort();
-    expect(caution).toEqual(CAUTION);
+    expect(lookAlikes).toEqual(LOOK_ALIKE);
   });
 
   it('gives every other subclass the default tier', () => {
-    const flagged = new Set([...WITHHELD, ...CAUTION]);
+    const flagged = new Set([...SYNTHETIC_SUBCLASSES, ...LOOK_ALIKE]);
     for (const caveat of MATERIAL_CAVEATS.values()) {
       if (!flagged.has(caveat.subclassId)) {
         expect(caveat.advice).toBe('caveat');
         expect(caveat.issue).toBe('fiber-unconfirmed');
         expect(caveat.evidence).toBe('unknown');
         expect(caveat.syntheticCaution).toBe('none');
+        expect(caveat.syntheticMaterial).toBeNull();
         expect(caveat.userNote).toBeNull();
       }
     }
   });
 
-  it('records why each disputed subclass is disputed', () => {
+  it('records why each overridden subclass is classified as synthetic', () => {
     expect(getMaterialCaveat('Silk/Synthetic Silk Velvet').issue).toBe('natural-vs-synthetic');
     expect(getMaterialCaveat('Leather/Leatherette').issue).toBe('genuine-vs-imitation');
-    expect(getMaterialCaveat('Suede/Suede Gamusa').issue).toBe('name-ambiguous');
+    expect(getMaterialCaveat('Suede/Suede Gamusa').issue).toBe('natural-vs-synthetic');
   });
 
   it('records the source of what we know, and none of it is a verification', () => {
     expect(getMaterialCaveat('Silk/Synthetic Silk Velvet').evidence).toBe('testimony');
     expect(getMaterialCaveat('Leather/Leatherette').evidence).toBe('testimony');
-    expect(getMaterialCaveat('Suede/Suede Gamusa').evidence).toBe('name_only');
+    expect(getMaterialCaveat('Suede/Suede Gamusa').evidence).toBe('testimony');
     expect(getMaterialCaveat('Silk/Charmeuse Silk').evidence).toBe('seller');
     expect(getMaterialCaveat('Silk/Satin Silk').evidence).toBe('seller');
     expect(getMaterialCaveat('Wool/Wool Felt').evidence).toBe('testimony');
   });
 
-  it('only calls a material reported synthetic where our team said so; the rest can only not be ruled out', () => {
-    expect(getMaterialCaveat('Silk/Synthetic Silk Velvet').syntheticCaution).toBe('reported');
-    expect(getMaterialCaveat('Leather/Leatherette').syntheticCaution).toBe('reported');
-    for (const id of ['Suede/Suede Gamusa', ...CAUTION]) {
+  it('marks synthetic-classified subclasses as reported synthetic and look-alike weaves as possible', () => {
+    for (const id of SYNTHETIC_SUBCLASSES) {
+      expect(getMaterialCaveat(id).syntheticCaution).toBe('reported');
+    }
+    for (const id of LOOK_ALIKE) {
       expect(getMaterialCaveat(id).syntheticCaution).toBe('possible');
     }
   });
 
-  it('withholds any subclass whose name says synthetic, imitation or faux', () => {
+  it('classifies any subclass whose name says synthetic, imitation or leatherette as syntheticMaterial', () => {
     const risky = /synthetic|imitation|faux|vegan|artificial|pleather|leatherette|-ette\b/i;
     const flagged = SUB37_TAXONOMY.subclasses.filter((entry) => risky.test(entry.name));
     expect(flagged.length).toBeGreaterThan(0);
     for (const entry of flagged) {
-      expect(isFiberAdviceWithheld(entry.id)).toBe(true);
+      expect(getMaterialCaveat(entry.id).syntheticMaterial).not.toBeNull();
     }
   });
 
-  it('withholds every Leather and Suede subclass, since genuine and imitation cannot be told apart', () => {
+  it('classifies every sub37 Leather and Suede subclass as syntheticMaterial so animal-hide claims are never shown', () => {
     for (const entry of SUB37_TAXONOMY.subclasses) {
       if (entry.parent === 'Leather' || entry.parent === 'Suede') {
-        expect(isFiberAdviceWithheld(entry.id)).toBe(true);
+        expect(getMaterialCaveat(entry.id).syntheticMaterial).not.toBeNull();
       }
     }
   });
 
-  it('gives every flagged subclass a hedged note for people, with no fiber named as the answer', () => {
-    for (const id of [...WITHHELD, ...CAUTION]) {
+  it('gives every flagged subclass a hedged note for people, with no natural/animal-hide claim', () => {
+    for (const id of [...SYNTHETIC_SUBCLASSES, ...LOOK_ALIKE]) {
       const note = getMaterialCaveat(id).userNote;
       expect(note).toEqual(expect.any(String));
       expect(note).not.toMatch(
-        /is (genuine|real|natural)|100%|not plastic|animal hide|pure|authentic|certified|verified/i,
+        /is (genuine|real|natural)|100%|not plastic|pure|authentic|certified|verified/i,
       );
     }
   });
@@ -108,7 +110,7 @@ describe('material caveats', () => {
     for (const caveat of MATERIAL_CAVEATS.values()) {
       expect(caveat.note.length).toBeGreaterThan(10);
     }
-    expect(getMaterialCaveat('Leather/Leatherette').note).toMatch(/Genuine leather exists/);
+    expect(getMaterialCaveat('Leather/Leatherette').note).toMatch(/Genuine leather/);
   });
 
   it('treats an id it does not know as the most cautious case', () => {
@@ -121,8 +123,8 @@ describe('material caveats', () => {
     }
   });
 
-  it('only the "Material unclear" tier counts as withheld, not the middle tier', () => {
-    for (const id of CAUTION) {
+  it('only the "Material unclear" tier counts as withheld, not look-alike weaves', () => {
+    for (const id of LOOK_ALIKE) {
       expect(isFiberAdviceWithheld(id)).toBe(false);
     }
   });

@@ -81,16 +81,16 @@ describe('interpretModelOutput with a 37-output plan', () => {
     }
   });
 
-  it('gives up to 3 subclasses of the top main fabric, saved with the model version', () => {
+  it('gives up to 3 subclasses of the top main fabric, saved with the model version and joint percentages', () => {
     const result = interpretModelOutput({ scores: COTTON, scoreSets: [COTTON], plan: SUB_PLAN });
     expect(result.subclasses).toEqual({
       taxonomyId: SUB37_TAXONOMY_ID,
       modelVersion: 'sub37-test-1',
       parent: 'Cotton',
       items: [
-        { id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 58 },
-        { id: 'Cotton/Cotton Twill', name: 'Cotton Twill', score: 33 },
-        { id: 'Cotton/Cotton Jersey', name: 'Cotton Jersey', score: 8 },
+        { id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 58, jointPercent: 35 },
+        { id: 'Cotton/Cotton Twill', name: 'Cotton Twill', score: 33, jointPercent: 20 },
+        { id: 'Cotton/Cotton Jersey', name: 'Cotton Jersey', score: 8, jointPercent: 5 },
       ],
     });
     expect(normalizeScanSubclasses(result.subclasses, 'Cotton')).toEqual(result.subclasses);
@@ -112,6 +112,7 @@ describe('interpretModelOutput with a 37-output plan', () => {
     const result = interpretModelOutput({ scores, scoreSets: [scores], plan: SUB_PLAN });
     expect(result.compositions[0].material).toBe('Cotton');
     expect(result.subclasses?.parent).toBe('Cotton');
+    expect(result.subclasses?.hierarchicalDisagreement).toBe(true);
   });
 
   it('saves a disputed subclass only as a prediction', () => {

@@ -7,14 +7,16 @@ import { STATUS_COLORS, type StatusTone } from '@/constants/status-colors';
 type StatusIconProps = {
   icon: FC<IconProps>;
   tone: StatusTone;
+  bgColor?: string;
+  iconColor?: string;
 };
 
-export function StatusIcon({ icon: Icon, tone }: StatusIconProps) {
+export function StatusIcon({ icon: Icon, tone, bgColor, iconColor }: StatusIconProps) {
   const colors = STATUS_COLORS[tone];
 
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.tint }]}>
-      <Icon size={16} color={colors.accent} strokeWidth={2.25} />
+    <View style={[styles.wrap, { backgroundColor: bgColor ?? colors.tint }]}>
+      <Icon size={16} color={iconColor ?? colors.accent} strokeWidth={2.25} />
     </View>
   );
 }

@@ -220,6 +220,14 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="fast-fashion"
+                options={{
+                  headerShown: false,
+                  animation: 'slide_from_right',
+                  contentStyle: { backgroundColor: BrandColors.white },
+                }}
+              />
+              <Stack.Screen
                 name="favorite-scans"
                 options={{
                   headerShown: false,

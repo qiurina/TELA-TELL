@@ -36,6 +36,11 @@ export type EvidenceLevel = 'unknown' | 'name_only' | 'seller' | 'testimony';
 //   none:     nothing recorded
 export type SyntheticCaution = 'reported' | 'possible' | 'none';
 
+export type SyntheticMaterialOverride = {
+  label: string;
+  reason: string;
+};
+
 export type MaterialCaveat = {
   subclassId: string;
   verification: VerificationStatus;
@@ -43,6 +48,9 @@ export type MaterialCaveat = {
   issue: CaveatIssue;
   evidence: EvidenceLevel;
   syntheticCaution: SyntheticCaution;
+  // Set when a subclass under a non-synthetic/animal parent is itself a synthetic or imitation
+  // material (e.g. Suede Gamusa, Leatherette, Synthetic Silk Velvet).
+  syntheticMaterial: SyntheticMaterialOverride | null;
   // For the app owners. Not user-facing text.
   note: string;
   // Hedged text that may be shown to people. Never names a fiber as the answer.
@@ -64,6 +72,7 @@ const DEFAULT_CAVEAT: CaveatDetails = {
   issue: 'fiber-unconfirmed',
   evidence: 'unknown',
   syntheticCaution: 'none',
+  syntheticMaterial: null,
   note: "How this fabric type's fiber content was established has not been confirmed by the data owner.",
   userNote: null,
 };
@@ -71,63 +80,78 @@ const DEFAULT_CAVEAT: CaveatDetails = {
 export const MATERIAL_CAVEAT_OVERRIDES: Readonly<Record<string, CaveatDetails>> = {
   'Silk/Synthetic Silk Velvet': {
     verification: 'unverified',
-    advice: 'withhold',
+    advice: 'caveat',
     issue: 'natural-vs-synthetic',
     evidence: 'testimony',
     syntheticCaution: 'reported',
+    syntheticMaterial: {
+      label: 'Synthetic Silk Velvet',
+      reason:
+        'Synthetic Silk Velvet is a synthetic velvet, not natural silk. It can shed tiny synthetic microfibers when worn or washed. Check the care tag to confirm.',
+    },
     note:
-      'Team testimony: a synthetic velvet, exact fiber unknown. It sits under Silk (natural) in the taxonomy, which is not appropriate. ' +
-      'Do not state "not plastic", silk shedding, or any other fiber fact.',
+      'Team testimony: a synthetic velvet under parent Silk. Classified as synthetic based on the subclass so the app never shows natural-silk or "Not synthetic" claims.',
     userNote: 'Our samples of this type were recorded as a synthetic velvet. The exact fiber is not known.',
   },
   'Leather/Leatherette': {
     verification: 'unverified',
-    advice: 'withhold',
+    advice: 'caveat',
     issue: 'genuine-vs-imitation',
     evidence: 'testimony',
     syntheticCaution: 'reported',
+    syntheticMaterial: {
+      label: 'Leatherette',
+      reason:
+        'Leatherette is synthetic imitation leather (usually PU or PVC coated), not real animal hide. Synthetic coatings and backing fibers can wear and shed over time. Check the care tag to confirm.',
+    },
     note:
-      "Team testimony: imitation leather. Genuine leather exists in the team's collection but is missing from the dataset, so the model cannot tell real from imitation. " +
-      "The app's Leather information describes tanned animal hide. Do not present hide or leather-care facts.",
+      "Team testimony: imitation leather. Classified as synthetic based on the subclass so the app never presents tanned animal-hide or leather-care facts. Genuine leather is tracked separately in sub39.",
     userNote: "Our samples of this type were recorded as imitation leather. The scan can't tell real leather from imitation.",
   },
   'Suede/Suede Gamusa': {
     verification: 'unverified',
-    advice: 'withhold',
-    issue: 'name-ambiguous',
-    evidence: 'name_only',
-    syntheticCaution: 'possible',
+    advice: 'caveat',
+    issue: 'natural-vs-synthetic',
+    evidence: 'testimony',
+    syntheticCaution: 'reported',
+    syntheticMaterial: {
+      label: 'Suede Gamusa',
+      reason:
+        'Suede Gamusa is usually synthetic faux suede (microfiber), not real animal suede. It can shed tiny synthetic microfibers when worn or washed. Check the care tag to confirm.',
+    },
     note:
-      'Called suede with no independent check of the material. A synthetic suede-like fabric cannot be ruled out. ' +
-      'Confirm the physical material before showing any fiber advice.',
-    userNote: 'Our samples of this type were called suede, but the material was not independently checked. It may not be real suede.',
+      'Team testimony: local Philippine gamusa suede is synthetic faux suede (microfiber). Parent remains Suede; classified as synthetic based on the subclass.',
+    userNote: 'Suede Gamusa is classified as synthetic faux suede rather than animal hide. Check the care tag for exact fiber content.',
   },
   'Silk/Charmeuse Silk': {
     verification: 'unverified',
-    advice: 'caution',
+    advice: 'caveat',
     issue: 'fiber-unconfirmed',
     evidence: 'seller',
     syntheticCaution: 'possible',
+    syntheticMaterial: null,
     note: 'Seller said silk; actual fiber unknown. Charmeuse is a weave and can be silk or synthetic.',
-    userNote: "Charmeuse is a weave. It can be made from silk or from synthetic fibers, and the scan can't tell which.",
+    userNote: 'Charmeuse is a weave that can look similar in real silk and synthetic fibers.',
   },
   'Silk/Satin Silk': {
     verification: 'unverified',
-    advice: 'caution',
+    advice: 'caveat',
     issue: 'fiber-unconfirmed',
     evidence: 'seller',
     syntheticCaution: 'possible',
+    syntheticMaterial: null,
     note: 'Seller said silk; actual fiber unknown. Satin is a weave and can be silk or synthetic.',
-    userNote: "Satin is a weave. It can be made from silk or from synthetic fibers, and the scan can't tell which.",
+    userNote: 'Satin is a weave that can look similar in real silk and synthetic fibers.',
   },
   'Wool/Wool Felt': {
     verification: 'unverified',
-    advice: 'caution',
+    advice: 'caveat',
     issue: 'fiber-unconfirmed',
     evidence: 'testimony',
     syntheticCaution: 'possible',
+    syntheticMaterial: null,
     note: 'Team belief that it is wool, not tested. Felt can be wool or synthetic.',
-    userNote: "Felt can be made from wool or from synthetic fibers, and the scan can't tell which.",
+    userNote: 'Felt can be made from wool or synthetic fibers and looks similar in photos.',
   },
 };
 
@@ -164,6 +188,7 @@ export function getMaterialCaveat(subclassId: string): MaterialCaveat {
       issue: 'name-ambiguous',
       evidence: 'unknown',
       syntheticCaution: 'possible',
+      syntheticMaterial: null,
       note: 'This subclass is not in the 37-subclass list.',
       userNote: "The scan can't tell what this material is.",
     }

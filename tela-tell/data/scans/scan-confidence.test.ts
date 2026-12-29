@@ -94,6 +94,30 @@ describe('assessScanReliability', () => {
     assessScanReliability(input);
     expect(input).toEqual(copy);
   });
+
+  it('downgrades to close_call when hierarchicalDisagreement is true, even with an 80%/20% (60-pt) margin', () => {
+    const result = assessScanReliability(
+      [
+        { material: 'Cotton', percentage: 80 },
+        { material: 'Rayon', percentage: 20 },
+      ],
+      undefined,
+      { hierarchicalDisagreement: true },
+    );
+    expect(result).toEqual({ reliable: false, reason: 'close_call', topPercent: 80, marginPoints: 60 });
+  });
+
+  it('keeps low_confidence first when top percent is below the floor and hierarchicalDisagreement is also true', () => {
+    const result = assessScanReliability(
+      [
+        { material: 'Cotton', percentage: 54 },
+        { material: 'Rayon', percentage: 40 },
+      ],
+      undefined,
+      { hierarchicalDisagreement: true },
+    );
+    expect(result).toEqual({ reliable: false, reason: 'low_confidence', topPercent: 54, marginPoints: 14 });
+  });
 });
 
 describe('getConfidenceLevel', () => {

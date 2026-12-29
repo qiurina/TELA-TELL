@@ -20,27 +20,16 @@ const LEGACY_REASONS: readonly LegacyEligibilityReason[] = [
   'quality_overridden',
 ];
 
-export function eligibilityPrecheckReason(input: {
-  captureCount: number;
-  captureType: CaptureType;
-  lensConfirmed: boolean;
-  sharpnessCheck: SharpnessCheckStatus;
-}): Exclude<MaterialEligibilityReason, 'model_scores'> | null {
-  if (!input.lensConfirmed) return 'lens_unconfirmed';
-  if (input.captureType !== 'live_camera') return 'capture_domain';
-  if (input.captureCount !== MODEL1_REQUIRED_CAPTURES) return 'capture_count';
-  if (input.sharpnessCheck === 'overridden') return 'quality_overridden';
-  if (input.sharpnessCheck !== 'passed') return 'quality_unchecked';
-  return null;
-}
-
 export function model1CapturePrecheckReason(input: {
   captureCount: number;
   captureType: CaptureType;
   sharpnessCheck: SharpnessCheckStatus;
 }): LegacyEligibilityReason | null {
-  const reason = eligibilityPrecheckReason({ ...input, lensConfirmed: true });
-  return reason === 'lens_unconfirmed' ? null : reason;
+  if (input.captureType !== 'live_camera') return 'capture_domain';
+  if (input.captureCount !== MODEL1_REQUIRED_CAPTURES) return 'capture_count';
+  if (input.sharpnessCheck === 'overridden') return 'quality_overridden';
+  if (input.sharpnessCheck !== 'passed') return 'quality_unchecked';
+  return null;
 }
 
 export function uncertainEligibilityResult(
@@ -69,15 +58,6 @@ export async function continueToModel2IfConfirmed<T>(
   runModel2: () => Promise<T>,
 ): Promise<{ started: boolean; value?: T }> {
   if (result.route !== 'fabric' || !userConfirmed) return { started: false };
-  return { started: true, value: await runModel2() };
-}
-
-export async function continueUncertainToModel2IfConfirmed<T>(
-  result: MaterialEligibilityResult,
-  userConfirmed: boolean,
-  runModel2: () => Promise<T>,
-): Promise<{ started: boolean; value?: T }> {
-  if (result.route !== 'uncertain' || !userConfirmed) return { started: false };
   return { started: true, value: await runModel2() };
 }
 

@@ -12,15 +12,15 @@ import type { MaterialSafety } from '@/features/scan/lib/material-safety';
 export const SENSITIVITY_CAUTION_COPY = {
   label: 'YOUR SENSITIVITIES',
   title: 'Sensitivity check',
-  pill: 'Not reliable',
+  pill: 'Paused',
   unclear:
-    "Your sensitivity list can't be reliably checked for this scan, because the material is unclear. Check the care tag.",
+    'Sensitivity matching is paused while the material is unclear.',
   caution:
-    "Your sensitivity list can't be reliably checked for this scan, because the fiber is not confirmed. Check the care tag.",
+    'Sensitivity matching is paused until this fiber is confirmed.',
   syntheticReported:
-    'This may be a synthetic or imitation material, and your list includes synthetic fibers. Check the care tag before wearing it.',
+    'Your list includes synthetic fibers, and this may be a synthetic or imitation fabric.',
   syntheticPossible:
-    "A synthetic look-alike can't be ruled out, and your list includes synthetic fibers. Check the care tag.",
+    'Your list includes synthetic fibers, which this scan cannot rule out.',
 };
 
 export type SensitivityCaution = {
@@ -42,8 +42,23 @@ export function buildSensitivityCaution(input: {
   compositions: FabricComposition[];
   safety: MaterialSafety;
   syntheticCaution: SyntheticCaution;
+  syntheticMaterialOverride?: boolean;
 }): SensitivityCaution | null {
-  if (input.safety === 'none' || input.sensitiveFabrics.length === 0) {
+  if (input.sensitiveFabrics.length === 0) {
+    return null;
+  }
+
+  if (input.syntheticMaterialOverride && input.safety === 'none') {
+    if (!listHasSynthetic(input.sensitiveFabrics)) {
+      return null;
+    }
+    return {
+      alert: null,
+      notices: [SENSITIVITY_CAUTION_COPY.syntheticReported],
+    };
+  }
+
+  if (input.safety === 'none') {
     return null;
   }
 

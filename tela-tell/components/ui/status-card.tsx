@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import type { FC, ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -15,6 +16,10 @@ type StatusCardProps = {
   tone: StatusTone;
   title: string;
   pillLabel?: string;
+  iconBg?: string;
+  iconColor?: string;
+  gradientColors?: readonly [string, string];
+  borderColor?: string;
   onInfoPress?: () => void;
   infoAccessibilityLabel?: string;
   children?: ReactNode;
@@ -25,26 +30,31 @@ export function StatusCard({
   tone,
   title,
   pillLabel,
+  iconBg,
+  iconColor,
+  gradientColors,
+  borderColor,
   onInfoPress,
   infoAccessibilityLabel,
   children,
 }: StatusCardProps) {
   const colors = STATUS_COLORS[tone];
-
-  return (
-    <View style={[styles.card, faintCardShadow()]}>
-      <View style={styles.header}>
-        <StatusIcon icon={icon} tone={tone} />
-        <Text style={styles.title} numberOfLines={2}>
-          {title}
-        </Text>
-        {pillLabel ? (
-          <View style={[styles.pill, { backgroundColor: colors.pill }]}>
-            <Text style={[styles.pillText, { color: colors.accent }]} numberOfLines={1}>
-              {pillLabel}
-            </Text>
-          </View>
-        ) : null}
+  const inner = (
+    <>
+      <View style={[styles.header, pillLabel ? styles.headerWithPill : null]}>
+        <StatusIcon icon={icon} tone={tone} bgColor={iconBg} iconColor={iconColor} />
+        <View style={styles.titleCol}>
+          <Text style={styles.title} numberOfLines={2}>
+            {title}
+          </Text>
+          {pillLabel ? (
+            <View style={[styles.pill, { backgroundColor: colors.pill }]}>
+              <Text style={[styles.pillText, { color: colors.accent }]} numberOfLines={1}>
+                {pillLabel}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         {onInfoPress ? (
           <InfoButton
             onPress={onInfoPress}
@@ -54,6 +64,28 @@ export function StatusCard({
       </View>
 
       {children}
+    </>
+  );
+
+  if (gradientColors) {
+    return (
+      <LinearGradient
+        colors={gradientColors}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[
+          styles.card,
+          borderColor ? { borderColor } : null,
+          faintCardShadow(),
+        ]}>
+        {inner}
+      </LinearGradient>
+    );
+  }
+
+  return (
+    <View style={[styles.card, borderColor ? { borderColor } : null, faintCardShadow()]}>
+      {inner}
     </View>
   );
 }
@@ -64,27 +96,33 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BrandColors.borderLight,
     backgroundColor: BrandColors.white,
-    padding: 14,
+    padding: 16,
     gap: 12,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+  },
+  headerWithPill: {
+    alignItems: 'flex-start',
+  },
+  titleCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 5,
   },
   title: {
     ...Type.cardTitle,
-    flex: 1,
-    minWidth: 0,
   },
   pill: {
-    flexShrink: 0,
+    alignSelf: 'flex-start',
     borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   pillText: {
-    fontFamily: Fonts.bold,
+    fontFamily: Fonts.semiBold,
     fontSize: 12,
   },
 });

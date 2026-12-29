@@ -17,6 +17,7 @@ import { InfoSheet } from '@/components/ui/info-sheet';
 import { Info, ScanLine } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
+import { faintCardShadow } from '@/constants/shadows';
 
 const SLIDE_HEIGHT = 320;
 
@@ -81,7 +82,7 @@ export function FabricPhotoPreview({
     <View style={[styles.slide, slideWidth > 0 ? { width: slideWidth } : styles.slideFill]}>
       {imageUri ? (
         <>
-          <Image source={{ uri: imageUri }} style={styles.image} contentFit="contain" />
+          <Image source={{ uri: imageUri }} style={styles.image} contentFit="cover" />
         </>
       ) : (
         <View style={styles.placeholder}>
@@ -147,7 +148,7 @@ export function FabricPhotoPreview({
   );
 
   return (
-    <View style={styles.container} onLayout={handleLayout}>
+    <View style={[styles.container, faintCardShadow()]} onLayout={handleLayout}>
       {canSwipe ? (
         <ScrollView
           horizontal
@@ -174,7 +175,7 @@ export function FabricPhotoPreview({
         <InfoSheet
           visible={showClassificationInfo}
           title="About this classification"
-          message={`The top fiber prediction is ${fiberLabel}, which is classified as ${primaryClassification.toLowerCase()}. The confidence score is not a measurement of fiber composition.`}
+          message={`This scan's top match is ${fiberLabel} (${primaryClassification.toLowerCase()}). The percentage is a confidence score, not actual fiber composition.`}
           icon={Info}
           onClose={() => setShowClassificationInfo(false)}
         />
@@ -187,9 +188,9 @@ const styles = StyleSheet.create({
   container: {
     borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: BrandColors.lavenderCard,
-    borderWidth: 1.5,
-    borderColor: BrandColors.primary,
+    backgroundColor: BrandColors.inputBackground,
+    borderWidth: 1,
+    borderColor: BrandColors.borderLight,
     minHeight: SLIDE_HEIGHT,
     position: 'relative',
   },

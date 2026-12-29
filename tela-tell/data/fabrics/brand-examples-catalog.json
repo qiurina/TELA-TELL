@@ -1,0 +1,686 @@
+{
+  "catalogId": "tela-tell-brand-examples-main12-final-review-2026-11-27",
+  "researchCheckedOn": "2026-11-27",
+  "status": "RESEARCH_FINAL_GROUP_APPROVAL_REQUIRED",
+  "lookupMode": "TOP_1_MAIN_CLASS",
+  "displayName": "BRAND EXAMPLES",
+  "displayCopy": "These brands have documented products containing this material. This does not identify your item's brand or certify a brand's sustainability. Check the garment label before buying.",
+  "displayPolicy": {
+    "maxBrandsPerClass": 5,
+    "defaultCollapsed": true,
+    "displayOnlyWhen": [
+      "Model 1 confirmed Fabric",
+      "live scan completed",
+      "Model 2 result not Unsure",
+      "no Material unclear/Not confirmed/safety-withheld displayed subclass"
+    ],
+    "neverShowForCurrentSub37": [
+      "Leather",
+      "Suede"
+    ],
+    "noEthicalSafetyBadges": true,
+    "noInferenceOfActualBrandOrComposition": true,
+    "networkRequiredForDisplay": false,
+    "externalSourcesOptional": true
+  },
+  "brandNamesByMainClass": {
+    "Cotton": [
+      "Bench",
+      "Penshoppe",
+      "UNIQLO",
+      "H&M"
+    ],
+    "Polyester": [
+      "Bench",
+      "Penshoppe",
+      "UNIQLO",
+      "H&M",
+      "Nike"
+    ],
+    "Nylon": [
+      "Penshoppe",
+      "UNIQLO"
+    ],
+    "Spandex": [
+      "Bench",
+      "Penshoppe",
+      "UNIQLO",
+      "H&M"
+    ],
+    "Silk": [
+      "H&M",
+      "Mango"
+    ],
+    "Rayon": [
+      "Penshoppe",
+      "UNIQLO",
+      "H&M"
+    ],
+    "Linen": [
+      "UNIQLO",
+      "H&M"
+    ],
+    "Wool": [
+      "UNIQLO",
+      "H&M"
+    ],
+    "Acrylic": [
+      "Bench",
+      "UNIQLO",
+      "H&M"
+    ],
+    "Leather": [],
+    "Suede": [],
+    "Abaca": [
+      "Kultura"
+    ]
+  },
+  "evidenceRecords": [
+    {
+      "id": "C01",
+      "mainClass": "Cotton",
+      "brand": "Bench",
+      "product": "Men’s Denim Pants (BPD0943)",
+      "productClaim": "100% cotton denim",
+      "sourceUrl": "https://shop.bench.com.ph/collections/all-products/products/bpd0943-mens-denim-pants",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Crafted from 100% Cotton Denim material"
+      }
+    },
+    {
+      "id": "C02",
+      "mainClass": "Cotton",
+      "brand": "Penshoppe",
+      "product": "Barrel Fit Jeans (994714)",
+      "productClaim": "80% cotton, 20% polyester; denim",
+      "sourceUrl": "https://www.penshoppe.com/products/barrel-fit-jeans-994714-denim-blue",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Blend; not evidence of pure cotton",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Material Composition: 80% Cotton 20% Polyester"
+      }
+    },
+    {
+      "id": "C04",
+      "mainClass": "Cotton",
+      "brand": "UNIQLO",
+      "product": "Flannel Long Sleeve Shirt",
+      "productClaim": "100% cotton; brushed flannel",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E481224-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Page may resolve to updated product ID; check current variant before release",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "composition: 100% Cotton; name: Flannel Long Sleeve Shirt (E481224-000)"
+      }
+    },
+    {
+      "id": "C05",
+      "mainClass": "Cotton",
+      "brand": "Bench",
+      "product": "Round Neck T-shirt (ITO0344)",
+      "productClaim": "100% cotton heavy jersey",
+      "sourceUrl": "https://shop.bench.com.ph/products/ito0344-mens-round-neck-t-shirt",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Made from 100% cotton heavy jersey fabric ... Item Code: ITO0344"
+      }
+    },
+    {
+      "id": "C06",
+      "mainClass": "Cotton",
+      "brand": "H&M",
+      "product": "Regular Fit T-shirt (1101909001)",
+      "productClaim": "100% cotton jersey",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1101909001.html",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "P01",
+      "mainClass": "Polyester",
+      "brand": "Bench",
+      "product": "Quick Dry Leggings (GSP0075)",
+      "productClaim": "72% polyester, 28% spandex",
+      "sourceUrl": "https://shop.bench.com.ph/collections/womens-activewear-swimwear/products/gsp0075-womens-quick-dry-7-8-length-leggings-no-panty-lines",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Blend",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Crafted from 72% Polyester and 28% Spandex"
+      }
+    },
+    {
+      "id": "P02",
+      "mainClass": "Polyester",
+      "brand": "Penshoppe",
+      "product": "Penshoppe Play Graphic T-shirt (996182)",
+      "productClaim": "90% polyester, 10% spandex",
+      "sourceUrl": "https://www.penshoppe.com/collections/in-stock/products/penshoppe-play-graphic-t-shirt-996182-ivory",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Blend",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Material Composition: 90% Polyester 10% Spandex"
+      }
+    },
+    {
+      "id": "P03",
+      "mainClass": "Polyester",
+      "brand": "H&M",
+      "product": "Chiffon Dress (1115031001)",
+      "productClaim": "100% polyester shell and lining; chiffon",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1115031001.html",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "P04",
+      "mainClass": "Polyester",
+      "brand": "UNIQLO",
+      "product": "Drape Short Sleeve Blouse (481215)",
+      "productClaim": "100% polyester",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E481215-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "composition: 100% Polyester; name: Drape Short Sleeve Blouse (E481215-000)"
+      }
+    },
+    {
+      "id": "P05",
+      "mainClass": "Polyester",
+      "brand": "Nike",
+      "product": "NikeCourt Advantage Dri-FIT Top (IB1065)",
+      "productClaim": "at least 75% recycled polyester fibres",
+      "sourceUrl": "https://www.nike.com/ph/t/nikecourt-advantage-mens-dri-fit-top-TmaOh3u8",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Partial/recycled content statement; not whole product composition",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "This product is made from at least 75% recycled polyester fibres (style IB1065)"
+      }
+    },
+    {
+      "id": "N01",
+      "mainClass": "Nylon",
+      "brand": "Penshoppe",
+      "product": "Penshoppe Play Twofer Sports Bra (996366)",
+      "productClaim": "75% nylon, 25% spandex",
+      "sourceUrl": "https://www.penshoppe.com/products/penshoppe-play-twofer-sports-bra-996366-sage-green",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Blend",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Material Composition: 75% Nylon 25% Spandex (same product 996366; pink listed as a colour on the sage-green page)"
+      }
+    },
+    {
+      "id": "N02",
+      "mainClass": "Nylon",
+      "brand": "UNIQLO",
+      "product": "Nylon Dress (480632)",
+      "productClaim": "100% nylon; 56% uses recycled nylon fibre",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E480632-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "composition: 100% Nylon ( 56% Uses Recycled Nylon Fiber )"
+      }
+    },
+    {
+      "id": "N03",
+      "mainClass": "Nylon",
+      "brand": "UNIQLO",
+      "product": "Warm Stretch Pants (487184)",
+      "productClaim": "body: 62% nylon, 18% acrylic, 12% rayon, 8% spandex",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E487184-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Body blend; other fabric 100% polyester",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Body: 62% Nylon, 18% Acrylic, 12% Rayon, 8% Spandex/ Other Fabric: 100% Polyester"
+      }
+    },
+    {
+      "id": "SP01",
+      "mainClass": "Spandex",
+      "brand": "Bench",
+      "product": "Quick Dry Leggings (GSP0075)",
+      "productClaim": "28% spandex; 72% polyester",
+      "sourceUrl": "https://shop.bench.com.ph/collections/womens-activewear-swimwear/products/gsp0075-womens-quick-dry-7-8-length-leggings-no-panty-lines",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Spandex occurs in blend",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Crafted from 72% Polyester and 28% Spandex"
+      }
+    },
+    {
+      "id": "SP02",
+      "mainClass": "Spandex",
+      "brand": "Penshoppe",
+      "product": "Twofer Sports Bra (996366)",
+      "productClaim": "25% spandex; 75% nylon",
+      "sourceUrl": "https://www.penshoppe.com/products/penshoppe-play-twofer-sports-bra-996366-sage-green",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Spandex occurs in blend",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Material Composition: 75% Nylon 25% Spandex (same product 996366)"
+      }
+    },
+    {
+      "id": "SP03",
+      "mainClass": "Spandex",
+      "brand": "H&M",
+      "product": "Capri Sports Leggings (1382092001)",
+      "productClaim": "24% elastane shell; 76% polyester",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1382092001.html",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Elastane = spandex; blend",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "SP04",
+      "mainClass": "Spandex",
+      "brand": "UNIQLO",
+      "product": "Warm Stretch Pants (487184)",
+      "productClaim": "8% spandex in body blend",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E487184-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Spandex occurs in blend",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Body: 62% Nylon, 18% Acrylic, 12% Rayon, 8% Spandex"
+      }
+    },
+    {
+      "id": "S01",
+      "mainClass": "Silk",
+      "brand": "H&M",
+      "product": "2-pack Silk Scrunchies (1253333001)",
+      "productClaim": "100% mulberry silk",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1253333001.html",
+      "market": "PH",
+      "scope": "accessory",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Accessories, not garment",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "S02",
+      "mainClass": "Silk",
+      "brand": "Mango",
+      "product": "100% Silk Blouse with Slit (37096352)",
+      "productClaim": "100% silk",
+      "sourceUrl": "https://shop.mango.com/ph/en/p/women/shirts---blouses/blouses/100-silk-blouse-with-slit/37096352/99/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Premium price example; no ethical endorsement",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "R01",
+      "mainClass": "Rayon",
+      "brand": "Penshoppe",
+      "product": "Slim Pinstriped Halter Top (997391)",
+      "productClaim": "75% rayon, 22% nylon, 3% spandex",
+      "sourceUrl": "https://www.penshoppe.com/collections/womens-tees/products/slim-pinstriped-halter-top-997391-off-white",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Blend",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Material Composition: 75% Rayon 22% Nylon 3% Spandex"
+      }
+    },
+    {
+      "id": "R02",
+      "mainClass": "Rayon",
+      "brand": "H&M",
+      "product": "Boxy Viscose Blouse (1131902001)",
+      "productClaim": "100% viscose (rayon)",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1131902001.html",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "R03",
+      "mainClass": "Rayon",
+      "brand": "UNIQLO",
+      "product": "Linen Blend Easy Pants (481560)",
+      "productClaim": "body: 51% rayon, 32% linen, 17% cotton",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E481560-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Body blend; lining differs",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Body: 51% Rayon, 32% Linen, 17% Cotton/ Pocket Lining: 65% Polyester, 35% Cotton"
+      }
+    },
+    {
+      "id": "L01",
+      "mainClass": "Linen",
+      "brand": "UNIQLO",
+      "product": "Premium Linen Long Sleeve Shirt (485689)",
+      "productClaim": "100% linen",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E485689-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "composition: 100% Linen; name: Premium Linen Long Sleeve Shirt (E485689-000)"
+      }
+    },
+    {
+      "id": "L02",
+      "mainClass": "Linen",
+      "brand": "H&M",
+      "product": "Regular-Fit Linen Resort Shirt (1263284003)",
+      "productClaim": "100% linen",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1263284003.html",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "W01",
+      "mainClass": "Wool",
+      "brand": "UNIQLO",
+      "product": "Lambswool Crew Neck Sweater (488187)",
+      "productClaim": "100% wool",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E488187-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Animal-derived material",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "composition: 100% Wool; name: Lambswool Crew Neck Sweater (E488187-000)"
+      }
+    },
+    {
+      "id": "W02",
+      "mainClass": "Wool",
+      "brand": "H&M",
+      "product": "Felted Wool Cap (1366414001)",
+      "productClaim": "100% wool; listing states 100% RWS wool",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1366414001.html",
+      "market": "PH",
+      "scope": "accessory",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Animal-derived; RWS is not vegan or allergy-safe",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "A01",
+      "mainClass": "Acrylic",
+      "brand": "Bench",
+      "product": "Sleeveless Flat Knit Vest (BVK0021)",
+      "productClaim": "100% acrylic knit",
+      "sourceUrl": "https://shop.bench.com.ph/collections/all-products/products/bvk0021-mens-sleeveless-flat-knit-vest",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Crafted from 100% Acrylic Knit fabric"
+      }
+    },
+    {
+      "id": "A02",
+      "mainClass": "Acrylic",
+      "brand": "H&M",
+      "product": "Textured-Knit Cardigan (1339884003)",
+      "productClaim": "100% acrylic",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1339884003.html",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "manual browser check by the project team on the official PH site",
+        "observedText": "Team reported the page was accessible and confirmed the listed composition. Automated access was blocked (H&M HTTP 403, Mango HTTP 429)."
+      }
+    },
+    {
+      "id": "A03",
+      "mainClass": "Acrylic",
+      "brand": "UNIQLO",
+      "product": "Warm Stretch Pants (487184)",
+      "productClaim": "body: 18% acrylic (with nylon/rayon/spandex)",
+      "sourceUrl": "https://www.uniqlo.com/ph/en/products/E487184-000/00",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Blend; acrylic is minority component",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Body: 62% Nylon, 18% Acrylic, 12% Rayon, 8% Spandex"
+      }
+    },
+    {
+      "id": "AB01",
+      "mainClass": "Abaca",
+      "brand": "Kultura",
+      "product": "Natural Sinamay Gift Bag",
+      "productClaim": "made of sinamay and abaca",
+      "sourceUrl": "https://www.kulturafilipino.com/products/natural-sinamay-gift-bag-13x5x17",
+      "market": "PH",
+      "scope": "handicraft/gift bag",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "Not clothing; local Filipino craft example",
+      "recheck": {
+        "date": "2026-12-09",
+        "result": "CONFIRMED",
+        "method": "automated read of the official product page",
+        "observedText": "Made of Sinamay and Abaca ... Hand crafted by Filipino artisans"
+      }
+    }
+  ],
+  "safetyHoldRecords": [
+    {
+      "id": "LE01",
+      "mainClass": "Leather",
+      "brand": "Rusty Lopez",
+      "product": "TIM Men’s Loafers",
+      "productClaim": "genuine leather upper and lining",
+      "sourceUrl": "https://rustylopez.com/product/rusty-lopez-mens-loafers-shoes-tim/",
+      "status": "HOLD: do not show for current sub37 model"
+    },
+    {
+      "id": "LE02",
+      "mainClass": "Leather",
+      "brand": "Alberto",
+      "product": "Arith Mocassins",
+      "productClaim": "cow-leather upper; PU lining",
+      "sourceUrl": "https://alberto.com.ph/collections/man/products/mens-arith-mocassins",
+      "status": "HOLD: do not show for current sub37 model"
+    },
+    {
+      "id": "SU01",
+      "mainClass": "Suede",
+      "brand": "H&M",
+      "product": "Pointed Suede Mules (1291732001)",
+      "productClaim": "100% goat-suede upper",
+      "sourceUrl": "https://www2.hm.com/en_ph/productpage.1291732001.html",
+      "status": "HOLD: do not show for current sub37 model"
+    },
+    {
+      "id": "SU02",
+      "mainClass": "Suede",
+      "brand": "Mango",
+      "product": "Suede Shoulder Bag",
+      "productClaim": "100% bovine leather, suede finish",
+      "sourceUrl": "https://shop.mango.com/ph/en/p/women/bags/leather-bags/suede-shoulder-bag/37031431/09/00",
+      "status": "HOLD: do not show for current sub37 model"
+    }
+  ],
+  "candidateBrandsNotApproved": [
+    "Zara",
+    "Alo",
+    "Cotton On",
+    "RRJ",
+    "BNY Jeans",
+    "Bayo",
+    "Decathlon",
+    "Adidas"
+  ],
+  "reviewNotes": "Official pages document individual product claims, not an audit of all products, independent fibre laboratory validation or overall ethics. Recheck product URLs/variants before app release.",
+  "removedEvidenceRecords": [
+    {
+      "id": "C03",
+      "mainClass": "Cotton",
+      "brand": "OXGN",
+      "product": "Denim Skater Shorts (992719)",
+      "productClaim": "100% cotton; twill/denim",
+      "sourceUrl": "https://www.oxgnfashion.com/collections/11-11-sale-as-low-as-199/products/denim-skater-shorts-992719-brown",
+      "market": "PH",
+      "scope": "garment/main",
+      "verification": "official product description checked 2026-11-27",
+      "notes": "",
+      "removedOn": "2026-12-09",
+      "removalReason": "Product page returned HTTP 404 on 2026-12-09 and product code 992719 was not found in the OXGN store search. No replacement was added."
+    }
+  ],
+  "recheckNotes": "Links rechecked 2026-12-09: all 30 shown evidence records confirmed on the official page (21 by automated page read; 9 H&M/Mango records by a manual browser check by the project team, because those sites block automated access). 1 record removed (OXGN C03, 404); no replacement added. Penshoppe 996366 moved from the pink URL (404) to the sage-green URL of the same product. Leather/Suede safety-hold records were not rechecked because they are never shown."
+}

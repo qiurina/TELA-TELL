@@ -196,4 +196,38 @@ describe('backup file round trip', () => {
     const row = mockDb.prepare('SELECT resultJson FROM tblScan WHERE scan_ID = ?').get('x') as { resultJson: string };
     expect(JSON.parse(row.resultJson)).not.toHaveProperty('subclasses');
   });
+
+  it('preserves jointPercent and hierarchicalDisagreement through backup round trip and blocks mislabeling on disagreement', async () => {
+    const withJoint: ScanSubclasses = {
+      taxonomyId: SUB37_TAXONOMY_ID,
+      modelVersion: 'candidate-model-1',
+      parent: 'Cotton',
+      items: [
+        { id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 80, jointPercent: 48 },
+        { id: 'Cotton/Cotton Twill', name: 'Cotton Twill', score: 20, jointPercent: 12 },
+      ],
+      hierarchicalDisagreement: true,
+    };
+    await saveScan(
+      resultScan('joint_disagree', {
+        compositions: [
+          { material: 'Cotton', percentage: 80 },
+          { material: 'Rayon', percentage: 20 },
+        ],
+        confidence: 80,
+        sellerLabel: '100% Polyester',
+        subclasses: withJoint,
+      }),
+      { imageUri: null },
+    );
+
+    const text = await exportText();
+    const payload = parseExportPayload(text);
+    expect(payload.scans[0].subclasses).toEqual(withJoint);
+    expect(payload.scans[0].mislabeling.detected).toBe(false);
+
+    freshDatabase();
+    await importScans(payload.scans, payload.favoriteScanIds, payload.photos);
+    expect((await getScanById('joint_disagree'))?.subclasses).toEqual(withJoint);
+  });
 });

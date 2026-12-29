@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 
 import ScanScreen from '@/app/(tabs)/scan';
 import { saveScan } from '@/db/scans';
+import type { LiveCapture } from '@/features/scan/components/camera-guide';
 import { createScanRecord } from '@/features/scan/lib/create-scan-record';
 import { optimizeScanImage } from '@/features/scan/lib/crop-to-guide';
 import {
@@ -10,7 +11,7 @@ import {
   evaluateMaterialEligibility,
 } from '@/features/scan/lib/ml/model1/model';
 import type { MaterialEligibilityResult } from '@/features/scan/lib/ml/model1/types';
-import { checkCapture } from '@/features/scan/lib/ml/measure-sharpness';
+import { checkCapture, judgeCapture } from '@/features/scan/lib/ml/measure-sharpness';
 import { persistScanImage } from '@/features/scan/lib/scan-image-storage';
 import { requestFreshScan } from '@/features/scan/lib/scan-fresh';
 
@@ -19,10 +20,10 @@ type TestInstance = {
     onPress?: () => void | Promise<void>;
     onConfirm?: () => void | Promise<void>;
     onContinue?: () => void | Promise<void>;
+    onDismiss?: () => void | Promise<void>;
     onRescan?: () => void | Promise<void>;
     onTakePhoto?: () => void | Promise<void>;
     onUpload?: () => void | Promise<void>;
-    onToggleLens?: () => void | Promise<void>;
     result?: MaterialEligibilityResult | null;
     title?: string;
   };
@@ -40,17 +41,11 @@ const { act, create } = require('react-test-renderer') as {
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 const mockCaptureFromCamera = jest.fn();
 const mockCaptureFromGallery = jest.fn();
+const mockCaptureAndCrop = jest.fn<Promise<LiveCapture | null>, []>();
+let mockLegacyContinue: TestInstance['props']['onConfirm'];
+let mockMaterialContinue: TestInstance['props']['onContinue'];
 let mockHasLiveCamera = true;
-let mockLensAttachedForSession = false;
-let mockLiveCapture: {
-  uris: string[];
-  method: 'snapshot' | 'photo';
-  displayUri?: string;
-} | null = {
-  uris: ['live-1.jpg', 'live-2.jpg', 'live-3.jpg'],
-  method: 'photo',
-  displayUri: 'live-full-frame.jpg',
-};
+let mockLiveCapture: LiveCapture | null;
 
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -64,7 +59,8 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 jest.mock('@/components/ui/alert-dialog', () => ({ showAlert: jest.fn() }));
 jest.mock('@/components/ui/confirm-dialog', () => ({
-  ConfirmDialog: (props: { visible: boolean } & Record<string, unknown>) => {
+  ConfirmDialog: (props: { visible: boolean } & TestInstance['props']) => {
+    if (props.confirmLabel === 'Continue Anyway') mockLegacyContinue = props.onConfirm;
     if (!props.visible) return null;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const React = require('react') as typeof import('react');
@@ -81,7 +77,7 @@ jest.mock('@/features/scan/components/camera-guide', () => {
     ref,
   ) {
     React.useImperativeHandle(ref, () => ({
-      captureAndCrop: async () => mockLiveCapture,
+      captureAndCrop: mockCaptureAndCrop,
       getGuideLayout: () => null,
       getGuideAspect: () => 1,
       hasLiveCamera: () => mockHasLiveCamera,
@@ -112,8 +108,12 @@ jest.mock('@/features/scan/components/fabric-confirmation-sheet', () => ({
   },
 }));
 jest.mock('@/features/scan/components/material-eligibility-dialog', () => ({
-  MaterialEligibilityDialog: (props: { result: MaterialEligibilityResult | null } & Record<string, unknown>) => {
-    if (!props.result) return null;
+  MaterialEligibilityDialog: (props: {
+    result: MaterialEligibilityResult | null;
+    galleryCheckFailed?: boolean;
+  } & TestInstance['props']) => {
+    mockMaterialContinue = props.onContinue;
+    if (!props.result && !props.galleryCheckFailed) return null;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const React = require('react') as typeof import('react');
     return React.createElement('MaterialEligibilityDialog', props);
@@ -136,19 +136,20 @@ jest.mock('@/features/scan/lib/scan-fresh', () => ({
   consumeFreshScan: () => false,
   requestFreshScan: jest.fn(),
 }));
-jest.mock('@/features/scan/lib/lens-session', () => ({
-  isLensAttachedForSession: () => mockLensAttachedForSession,
-  setLensAttachedForSession: (attached: boolean) => {
-    mockLensAttachedForSession = attached;
-  },
-}));
 jest.mock('@/features/scan/lib/create-scan-record', () => ({ createScanRecord: jest.fn() }));
 jest.mock('@/features/scan/lib/ml/model1/model', () => ({
   evaluateMaterialEligibility: jest.fn(),
   evaluateGalleryMaterialEligibility: jest.fn(),
 }));
 
-const lighting = { perPhoto: [null, null, null], warnings: [] };
+const lit = { meanLuma: 120, darkShare: 0, clippedShare: 0, unevenness: 0 };
+const dark = { meanLuma: 0, darkShare: 1, clippedShare: 0, unevenness: 0 };
+const dim = { meanLuma: 20, darkShare: 0.9, clippedShare: 0, unevenness: 0 };
+const lighting = { perPhoto: [lit, lit, lit], warnings: [] };
+const passingCheck = {
+  verdict: { blurry: false, readings: [500, 510, 520], sharpest: 520, measured: true },
+  lighting,
+};
 const result = (route: MaterialEligibilityResult['route']): MaterialEligibilityResult => ({
   candidateId: 'candidate', modelVersion: 'v3-final', modelSha256: 'hash',
   nonFabricMax: 0.1, fabricMin: 0.7, captureCount: 3,
@@ -172,7 +173,8 @@ let renderer: TestRenderer | undefined;
 beforeEach(() => {
   jest.clearAllMocks();
   mockHasLiveCamera = true;
-  mockLensAttachedForSession = false;
+  mockLegacyContinue = undefined;
+  mockMaterialContinue = undefined;
   mockLiveCapture = {
     uris: ['live-1.jpg', 'live-2.jpg', 'live-3.jpg'],
     method: 'photo',
@@ -180,10 +182,9 @@ beforeEach(() => {
   };
   mockCaptureFromCamera.mockResolvedValue('fallback.jpg');
   mockCaptureFromGallery.mockResolvedValue('gallery.jpg');
-  (checkCapture as jest.Mock).mockResolvedValue({
-    verdict: { blurry: false, readings: [500, 510, 520], sharpest: 520, measured: true },
-    lighting,
-  });
+  mockCaptureAndCrop.mockImplementation(async () => mockLiveCapture);
+  (checkCapture as jest.Mock).mockResolvedValue(passingCheck);
+  (judgeCapture as jest.Mock).mockReturnValue(passingCheck);
   (evaluateMaterialEligibility as jest.Mock).mockResolvedValue(result('fabric'));
   (evaluateGalleryMaterialEligibility as jest.Mock).mockResolvedValue(galleryResult('fabric'));
   (createScanRecord as jest.Mock).mockResolvedValue({ id: 'scan-123' });
@@ -214,51 +215,34 @@ function confirmWithTitle(title: string) {
   return invoke(dialog?.props.onConfirm);
 }
 
-async function captureVerifiedLivePhotos() {
-  await invoke(renderer!.root.findByType('FloatingCaptureBar').props.onToggleLens);
-  await confirmWithTitle('Confirm the 200× lens');
-  expect(evaluateMaterialEligibility).not.toHaveBeenCalled();
-  await invoke(renderer!.root.findByType('FloatingCaptureBar').props.onTakePhoto);
+function captureLivePhotos() {
+  return invoke(renderer!.root.findByType('FloatingCaptureBar').props.onTakePhoto);
 }
 
-it('opens lens confirmation only from the 200× control and blocks capture while it is off', async () => {
+it('starts live capture and the quality check with one tap and no lens confirmation', async () => {
   await mount();
 
-  const controls = renderer!.root.findByType('FloatingCaptureBar');
-  expect(controls.props.lensConfirmed).toBe(false);
-  await invoke(controls.props.onTakePhoto);
-
+  await captureLivePhotos();
+  expect(mockCaptureAndCrop).toHaveBeenCalledTimes(1);
+  expect(checkCapture).toHaveBeenCalledWith(['live-1.jpg', 'live-2.jpg', 'live-3.jpg']);
   expect(renderer!.root.findAllByType('ConfirmDialog')).toHaveLength(0);
-  expect(renderer!.root.findByType('CameraGuide').props.lensRequiredHint).toBe(true);
-  expect(evaluateMaterialEligibility).not.toHaveBeenCalled();
-
-  await invoke(controls.props.onToggleLens);
-  await confirmWithTitle('Confirm the 200× lens');
-
-  expect(renderer!.root.findByType('FloatingCaptureBar').props.lensConfirmed).toBe(true);
-  expect(evaluateMaterialEligibility).not.toHaveBeenCalled();
+  expect(evaluateMaterialEligibility).toHaveBeenCalledTimes(1);
+  expect(createScanRecord).not.toHaveBeenCalled();
 });
 
-it('keeps the confirmed lens active for another scan in the same app session', async () => {
+it('starts another three-photo burst after rescan with no lens prompt', async () => {
   await mount();
-  await captureVerifiedLivePhotos();
+  await captureLivePhotos();
 
   await invoke(renderer!.root.findByType('FabricConfirmationSheet').props.onRescan);
-  const controls = renderer!.root.findByType('FloatingCaptureBar');
-  expect(controls.props.lensConfirmed).toBe(true);
-
-  await invoke(controls.props.onTakePhoto);
+  await captureLivePhotos();
   expect(evaluateMaterialEligibility).toHaveBeenCalledTimes(2);
-  expect(
-    renderer!.root
-      .findAllByType('ConfirmDialog')
-      .some((dialog) => dialog.props.title === 'Confirm the 200× lens'),
-  ).toBe(false);
+  expect(renderer!.root.findAllByType('ConfirmDialog')).toHaveLength(0);
 });
 
 it('runs Model 1, requires Fabric confirmation, saves the scan, and navigates to results', async () => {
   await mount();
-  await captureVerifiedLivePhotos();
+  await captureLivePhotos();
 
   expect(evaluateMaterialEligibility).toHaveBeenCalledWith(
     ['live-1.jpg', 'live-2.jpg', 'live-3.jpg'], expect.any(Function),
@@ -279,10 +263,10 @@ it('runs Model 1, requires Fabric confirmation, saves the scan, and navigates to
   expect(createScanRecord).toHaveBeenCalledWith(expect.objectContaining({
     imageUris: ['live-1.jpg', 'live-2.jpg', 'live-3.jpg'],
     capture: expect.objectContaining({
-      clipOnLens: true,
+      clipOnLens: undefined,
       eligibility: expect.objectContaining({
-        route: 'fabric', lensConfirmed: true, model1Approved: true, model1Evaluated: true,
-        workflow: 'verified_200x_model1', userConfirmedModel2: true,
+        route: 'fabric', lensConfirmed: false, model1Approved: false, model1Evaluated: true,
+        workflow: 'live_assumed_200x_model1', userConfirmedModel2: true,
       }),
     }),
   }));
@@ -298,7 +282,7 @@ it('runs Model 1, requires Fabric confirmation, saves the scan, and navigates to
 
 it('opens Seller Label from the Fabric sheet without starting Model 2', async () => {
   await mount();
-  await captureVerifiedLivePhotos();
+  await captureLivePhotos();
 
   const sheet = renderer!.root.findByType('FabricConfirmationSheet');
   await invoke(sheet.props.onAddLabel as () => void);
@@ -311,7 +295,7 @@ it('opens Seller Label from the Fabric sheet without starting Model 2', async ()
 it('keeps a Model 1 Non-fabric decision blocked', async () => {
   (evaluateMaterialEligibility as jest.Mock).mockResolvedValue(result('non_fabric'));
   await mount();
-  await captureVerifiedLivePhotos();
+  await captureLivePhotos();
   const dialog = renderer!.root.findByType('MaterialEligibilityDialog');
   expect(dialog.props.result?.route).toBe('non_fabric');
   expect(renderer!.root.findByType('CameraGuide').props.bottomReserve).toBe(0);
@@ -321,28 +305,36 @@ it('keeps a Model 1 Non-fabric decision blocked', async () => {
   expect(mockRouter.push).not.toHaveBeenCalled();
 });
 
-it('requires explicit Continue Anyway for a review route and records no approval', async () => {
-  (evaluateMaterialEligibility as jest.Mock).mockResolvedValue(result('uncertain'));
-  await mount();
-  await captureVerifiedLivePhotos();
-  const dialog = renderer!.root.findByType('MaterialEligibilityDialog');
-  expect(dialog.props.result?.route).toBe('uncertain');
-  expect(renderer!.root.findByType('CameraGuide').props.bottomReserve).toBe(0);
-  expect(createScanRecord).not.toHaveBeenCalled();
-  await invoke(dialog.props.onContinue);
-  expect(createScanRecord).toHaveBeenCalledWith(expect.objectContaining({
-    capture: expect.objectContaining({
-      clipOnLens: true,
-      eligibility: expect.objectContaining({
-        route: 'uncertain', lensConfirmed: true, model1Approved: false,
-        model1Evaluated: true, workflow: 'model1_uncertain_user_confirmed',
-        userConfirmedModel2: true,
-      }),
-    }),
-  }));
-  expect(saveScan).toHaveBeenCalled();
-  expect(mockRouter.push).toHaveBeenCalledWith('/results/scan-123');
-});
+it.each(['onRescan', 'onDismiss'] as const)(
+  'blocks an inconclusive live scan and returns to capture through %s',
+  async (rescanAction) => {
+    (evaluateMaterialEligibility as jest.Mock).mockResolvedValueOnce(result('uncertain'));
+    await mount();
+    await captureLivePhotos();
+
+    const dialog = renderer!.root.findByType('MaterialEligibilityDialog');
+    expect(dialog.props.result?.route).toBe('uncertain');
+    expect(renderer!.root.findAllByType('FabricConfirmationSheet')).toHaveLength(0);
+    await invoke(dialog.props.onContinue);
+    expect(createScanRecord).not.toHaveBeenCalled();
+    expect(saveScan).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+
+    await invoke(dialog.props[rescanAction]);
+    expect(renderer!.root.findAllByType('MaterialEligibilityDialog')).toHaveLength(0);
+    expect(renderer!.root.findByType('CameraGuide').props.previewUri).toBeFalsy();
+    const controls = renderer!.root.findByType('FloatingCaptureBar');
+
+    const retakeUris = ['rescan-1.jpg', 'rescan-2.jpg', 'rescan-3.jpg'];
+    mockLiveCapture = { uris: retakeUris, method: 'photo' };
+    await invoke(controls.props.onTakePhoto);
+    expect(evaluateMaterialEligibility).toHaveBeenLastCalledWith(retakeUris, expect.any(Function));
+    expect(createScanRecord).not.toHaveBeenCalled();
+    await invoke(renderer!.root.findByType('FabricConfirmationSheet').props.onContinue);
+    expect(createScanRecord).toHaveBeenCalledTimes(1);
+    expect(createScanRecord).toHaveBeenCalledWith(expect.objectContaining({ imageUris: retakeUris }));
+  },
+);
 
 it('runs the experimental single-image Gallery check and requires Fabric confirmation', async () => {
   await mount();
@@ -397,26 +389,61 @@ it('blocks a simulated Gallery face Non-fabric decision and allows another uploa
   expect(mockCaptureFromGallery).toHaveBeenCalledTimes(2);
 });
 
-it('requires explicit Continue Unverified for an uncertain Gallery decision', async () => {
-  (evaluateGalleryMaterialEligibility as jest.Mock).mockResolvedValue(galleryResult('uncertain'));
+it.each(['portrait.jpg', 'shopping-screenshot.jpg'])(
+  'blocks an inconclusive Gallery result for %s and allows another upload',
+  async (photo) => {
+    (evaluateGalleryMaterialEligibility as jest.Mock)
+      .mockResolvedValueOnce(galleryResult('uncertain'))
+      .mockResolvedValueOnce(galleryResult('fabric'));
+    mockCaptureFromGallery.mockResolvedValueOnce(photo).mockResolvedValueOnce('replacement.jpg');
+
+    await mount();
+    await invoke(renderer!.root.findByType('FloatingCaptureBar').props.onUpload);
+    expect(evaluateGalleryMaterialEligibility).toHaveBeenCalledWith(photo, expect.any(Function));
+
+    const dialog = renderer!.root.findByType('MaterialEligibilityDialog');
+    expect(dialog.props.result?.route).toBe('uncertain');
+    expect(renderer!.root.findAllByType('FabricConfirmationSheet')).toHaveLength(0);
+    await invoke(dialog.props.onContinue);
+    expect(createScanRecord).not.toHaveBeenCalled();
+    expect(saveScan).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+
+    await invoke(dialog.props.onRescan);
+    expect(evaluateGalleryMaterialEligibility).toHaveBeenCalledWith(
+      'replacement.jpg',
+      expect.any(Function),
+    );
+    expect(renderer!.root.findByType('FabricConfirmationSheet').props.experimentalGallery).toBe(true);
+    expect(createScanRecord).not.toHaveBeenCalled();
+  },
+);
+
+it('shows a retry dialog when a Gallery material check fails and blocks identification', async () => {
+  (evaluateGalleryMaterialEligibility as jest.Mock).mockRejectedValueOnce(
+    new Error('Material model unavailable'),
+  );
+  mockCaptureFromGallery.mockResolvedValueOnce('gallery.jpg').mockResolvedValueOnce('replacement.jpg');
+
   await mount();
   await invoke(renderer!.root.findByType('FloatingCaptureBar').props.onUpload);
 
   const dialog = renderer!.root.findByType('MaterialEligibilityDialog');
-  expect(dialog.props.result?.route).toBe('uncertain');
-  expect(createScanRecord).not.toHaveBeenCalled();
+  expect(dialog.props.galleryCheckFailed).toBe(true);
+  expect(dialog.props.result).toBeNull();
   await invoke(dialog.props.onContinue);
+  expect(createScanRecord).not.toHaveBeenCalled();
+  expect(saveScan).not.toHaveBeenCalled();
+  expect(mockRouter.push).not.toHaveBeenCalled();
 
-  expect(createScanRecord).toHaveBeenCalledWith(expect.objectContaining({
-    capture: expect.objectContaining({
-      captureType: 'gallery', clipOnLens: undefined,
-      eligibility: expect.objectContaining({
-        captureCount: 1, route: 'uncertain', lensConfirmed: false,
-        model1Approved: false, model1Evaluated: true,
-        workflow: 'gallery_model1_uncertain_user_confirmed',
-      }),
-    }),
-  }));
+  await invoke(dialog.props.onRescan);
+  expect(evaluateGalleryMaterialEligibility).toHaveBeenCalledWith(
+    'replacement.jpg',
+    expect.any(Function),
+  );
+  expect(renderer!.root.findAllByType('MaterialEligibilityDialog')).toHaveLength(0);
+  expect(renderer!.root.findAllByType('FabricConfirmationSheet')).toHaveLength(1);
+  expect(createScanRecord).not.toHaveBeenCalled();
 });
 
 it('preserves the one-photo system-camera fallback through the same explicit legacy path', async () => {
@@ -437,54 +464,181 @@ it('preserves the one-photo system-camera fallback through the same explicit leg
   }));
 });
 
-it('preserves Use blurry anyway through an explicit unverified path and never claims Model 1 approval', async () => {
-  (checkCapture as jest.Mock).mockResolvedValue({
+it.each([
+  {
+    name: 'a black capture with both flags',
+    title: 'This photo looks very dark',
+    message: 'Turn on the 200× lens LED or fill light, then retake.',
+    verdict: { blurry: true, readings: [0, 0, 0], sharpest: 0, measured: true },
+    lighting: { perPhoto: [dark, dark, dark], warnings: ['very_dark'] },
+  },
+  {
+    name: 'dark but sharp fabric',
+    title: 'This photo looks very dark',
+    message: 'Turn on the 200× lens LED or fill light, then retake.',
+    verdict: passingCheck.verdict,
+    lighting: { perPhoto: [dim, dim, dim], warnings: ['very_dark'] },
+  },
+  {
+    name: 'well-lit blurry fabric',
+    title: "Couldn't capture enough detail",
+    message: 'Adjust the lens, hold steady, and retake.',
     verdict: { blurry: true, readings: [10, 11, 12], sharpest: 12, measured: true },
     lighting,
+  },
+  {
+    name: 'well-lit low-contrast fabric',
+    title: "Couldn't capture enough detail",
+    message: 'Adjust the lens, hold steady, and retake.',
+    verdict: { blurry: true, readings: [29, 29, 29], sharpest: 29, measured: true },
+    lighting,
+  },
+])('requires a retake for $name before either model can run', async (failedCapture) => {
+  (checkCapture as jest.Mock).mockResolvedValueOnce({
+    verdict: failedCapture.verdict,
+    lighting: failedCapture.lighting,
   });
-  await mount();
-  await captureVerifiedLivePhotos();
-  await confirmWithTitle('This photo looks blurry');
 
+  await mount();
+  await captureLivePhotos();
+
+  const dialog = renderer!.root.findByType('ConfirmDialog');
+  expect(dialog.props.title).toBe(failedCapture.title);
+  expect(dialog.props.message).toBe(failedCapture.message);
+  expect(dialog.props.confirmLabel).toBe('Retake Photo');
+  expect(dialog.props.cancelLabel).toBeNull();
+  expect(renderer!.root.findByType('CameraGuide').props.previewUri).toBeFalsy();
+  expect(mockLegacyContinue).toBeDefined();
+  expect(mockMaterialContinue).toBeDefined();
+  await invoke(mockLegacyContinue);
+  await invoke(mockMaterialContinue);
+
+  await invoke(dialog.props.onConfirm);
+
+  expect(renderer!.root.findAllByType('ConfirmDialog')).toHaveLength(0);
+  expect(renderer!.root.findByType('CameraGuide').props.previewUri).toBeFalsy();
   expect(evaluateMaterialEligibility).not.toHaveBeenCalled();
-  await confirmWithTitle('Continue with the blurry photo?');
-  expect(createScanRecord).toHaveBeenCalledWith(expect.objectContaining({
-    capture: expect.objectContaining({
-      captureType: 'live_camera', clipOnLens: undefined, sharpnessCheck: 'overridden',
-      eligibility: expect.objectContaining({
-        reason: 'quality_overridden', lensConfirmed: false, model1Approved: false, model1Evaluated: false,
-        workflow: 'legacy_user_confirmed',
-      }),
-    }),
-  }));
+  expect(createScanRecord).not.toHaveBeenCalled();
+  expect(saveScan).not.toHaveBeenCalled();
+
+  const retakeUris = ['retake-1.jpg', 'retake-2.jpg', 'retake-3.jpg'];
+  mockLiveCapture = { uris: retakeUris, method: 'photo' };
+  const controls = renderer!.root.findByType('FloatingCaptureBar');
+  await invoke(controls.props.onTakePhoto);
+
+  expect(evaluateMaterialEligibility).toHaveBeenCalledTimes(1);
+  expect(evaluateMaterialEligibility).toHaveBeenCalledWith(retakeUris, expect.any(Function));
+  expect(createScanRecord).not.toHaveBeenCalled();
+  await invoke(renderer!.root.findByType('FabricConfirmationSheet').props.onContinue);
+  expect(createScanRecord).toHaveBeenCalledTimes(1);
+  expect(createScanRecord).toHaveBeenCalledWith(expect.objectContaining({ imageUris: retakeUris }));
 });
 
-it('shows a dark-photo modal and resumes the material check after Use Anyway', async () => {
-  (checkCapture as jest.Mock).mockResolvedValue({
-    verdict: { blurry: false, readings: [500, 510, 520], sharpest: 520, measured: true },
-    lighting: { perPhoto: [null, null, null], warnings: ['very_dark'] },
-  });
+it.each([
+  { name: 'missing live capture', capture: null },
+  { name: 'empty snapshot burst', capture: { uris: [], method: 'snapshot' } },
+  { name: 'partial snapshot burst', capture: { uris: ['live-1.jpg', 'live-2.jpg'], method: 'snapshot' } },
+] satisfies { name: string; capture: LiveCapture | null }[])(
+  'shows a camera retry for a $name without falling back to the system camera',
+  async ({ capture }) => {
+    mockLiveCapture = capture;
+    await mount();
+    await captureLivePhotos();
 
+    const dialog = renderer!.root.findByType('ConfirmDialog');
+    expect(dialog.props.title).toBe("Couldn't capture the photos");
+    expect(dialog.props.confirmLabel).toBe('Retake Photo');
+    expect(dialog.props.cancelLabel).toBeNull();
+    await invoke(mockLegacyContinue);
+    await invoke(mockMaterialContinue);
+    await invoke(dialog.props.onConfirm);
+
+    expect(renderer!.root.findByType('CameraGuide').props.previewUri).toBeFalsy();
+    expect(mockCaptureFromCamera).not.toHaveBeenCalled();
+    expect(checkCapture).not.toHaveBeenCalled();
+    expect(evaluateMaterialEligibility).not.toHaveBeenCalled();
+    expect(createScanRecord).not.toHaveBeenCalled();
+    expect(saveScan).not.toHaveBeenCalled();
+  },
+);
+
+it('shows a camera retry if the native preview is not ready', async () => {
+  mockCaptureAndCrop.mockRejectedValueOnce(new Error('The live camera preview is not streaming.'));
   await mount();
-  await captureVerifiedLivePhotos();
+  await captureLivePhotos();
 
-  const dialog = renderer!.root
-    .findAllByType('ConfirmDialog')
-    .find((item) => item.props.title === 'This photo looks very dark');
-  expect(dialog).toBeDefined();
-  expect(dialog?.props.message).toBe(
-    'Add more light or move somewhere brighter for a clearer scan.',
-  );
-  expect(dialog?.props.confirmLabel).toBe('Use Anyway');
-  expect(dialog?.props.cancelLabel).toBe('Retake Photo');
-  expect(renderer!.root.findAllByType('CameraGuide')[0]?.props.previewUri).toBeFalsy();
+  const dialog = renderer!.root.findByType('ConfirmDialog');
+  expect(dialog.props.title).toBe("Couldn't capture the photos");
+  expect(dialog.props.message).toBe('Wait for a clear camera preview, then retake.');
+  expect(mockCaptureFromCamera).not.toHaveBeenCalled();
+  expect(evaluateMaterialEligibility).not.toHaveBeenCalled();
+  expect(createScanRecord).not.toHaveBeenCalled();
+});
 
-  await invoke(dialog?.props.onConfirm);
+it.each([
+  {
+    name: 'remaining missing sharpness',
+    recovered: false,
+    verdict: { blurry: false, readings: [500, null, 520], sharpest: 520, measured: true },
+    lighting,
+  },
+  {
+    name: 'remaining missing lighting',
+    recovered: false,
+    verdict: passingCheck.verdict,
+    lighting: { perPhoto: [lit, null, lit], warnings: [] },
+  },
+  { name: 'usable saved crops', recovered: true, ...passingCheck },
+])('retries unreadable live snapshot measurements using saved crops with $name', async (fileCheck) => {
+  const uris = ['live-1.jpg', 'live-2.jpg', 'live-3.jpg'];
+  mockLiveCapture = {
+    uris, method: 'snapshot',
+    measurements: [
+      { sharpness: 500, lighting: lit },
+      { sharpness: null, lighting: null },
+      { sharpness: 520, lighting: lit },
+    ],
+  };
+  (checkCapture as jest.Mock).mockResolvedValueOnce({
+    verdict: fileCheck.verdict,
+    lighting: fileCheck.lighting,
+  });
+  await mount();
+  await captureLivePhotos();
 
-  expect(renderer!.root.findByType('CameraGuide').props.previewUri).toBe(
-    'live-full-frame.jpg',
-  );
-  expect(renderer!.root.findByType('FabricConfirmationSheet').props.visible).toBe(true);
+  expect(judgeCapture).not.toHaveBeenCalled();
+  expect(checkCapture).toHaveBeenCalledWith(uris);
+  expect(createScanRecord).not.toHaveBeenCalled();
+  if (fileCheck.recovered) {
+    expect(evaluateMaterialEligibility).toHaveBeenCalledWith(uris, expect.any(Function));
+    await invoke(renderer!.root.findByType('FabricConfirmationSheet').props.onContinue);
+    expect(createScanRecord).toHaveBeenCalledWith(expect.objectContaining({ imageUris: uris }));
+    return;
+  }
+  const dialog = renderer!.root.findByType('ConfirmDialog');
+  expect(dialog.props.title).toBe("Couldn't capture the photos");
+  await invoke(mockLegacyContinue);
+  await invoke(mockMaterialContinue);
+  expect(evaluateMaterialEligibility).not.toHaveBeenCalled();
+  expect(createScanRecord).not.toHaveBeenCalled();
+  expect(saveScan).not.toHaveBeenCalled();
+});
+
+it('uses complete snapshot measurements for a live Fabric decision', async () => {
+  const uris = ['live-1.jpg', 'live-2.jpg', 'live-3.jpg'];
+  mockLiveCapture = {
+    uris, method: 'snapshot',
+    measurements: passingCheck.verdict.readings.map((sharpness) => ({ sharpness, lighting: lit })),
+  };
+  await mount();
+  await captureLivePhotos();
+
+  expect(judgeCapture).toHaveBeenCalledWith(passingCheck.verdict.readings, lighting.perPhoto);
+  expect(checkCapture).not.toHaveBeenCalled();
+  expect(evaluateMaterialEligibility).toHaveBeenCalledWith(uris, expect.any(Function));
+  expect(createScanRecord).not.toHaveBeenCalled();
+  await invoke(renderer!.root.findByType('FabricConfirmationSheet').props.onContinue);
+  expect(createScanRecord).toHaveBeenCalledWith(expect.objectContaining({ imageUris: uris }));
 });
 
 it('retains material-check approval when retrying a failed fabric identification', async () => {
@@ -492,7 +646,7 @@ it('retains material-check approval when retrying a failed fabric identification
     .mockRejectedValueOnce(new Error('temporary inference failure'))
     .mockResolvedValueOnce({ id: 'scan-retry' });
   await mount();
-  await captureVerifiedLivePhotos();
+  await captureLivePhotos();
   await invoke(renderer!.root.findByType('FabricConfirmationSheet').props.onContinue);
 
   const retry = renderer!.root.find(
@@ -510,7 +664,7 @@ it('retries saving without rerunning either model', async () => {
     .mockRejectedValueOnce(new Error('temporary storage failure'))
     .mockResolvedValueOnce(undefined);
   await mount();
-  await captureVerifiedLivePhotos();
+  await captureLivePhotos();
   await invoke(renderer!.root.findByType('FabricConfirmationSheet').props.onContinue);
 
   const retry = renderer!.root.find((node) => node.props.accessibilityLabel === 'Retry saving scan');

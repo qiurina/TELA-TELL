@@ -35,31 +35,26 @@ import { MaterialEligibilityDialog } from '@/features/scan/components/material-e
 import type { AnalysisProgress } from '@/features/scan/lib/analysis-progress';
 import { clearLastSellerLabel, getLastSellerLabel } from '@/features/scan/lib/last-seller-label';
 import { consumeFreshScan, requestFreshScan } from '@/features/scan/lib/scan-fresh';
-import {
-  isLensAttachedForSession,
-  setLensAttachedForSession,
-} from '@/features/scan/lib/lens-session';
 import { createScanRecord } from '@/features/scan/lib/create-scan-record';
+import { MODEL1_REQUIRED_CAPTURES } from '@/features/scan/lib/ml/model1/constants';
 import {
   evaluateGalleryMaterialEligibility,
   evaluateMaterialEligibility,
 } from '@/features/scan/lib/ml/model1/model';
 import type {
   EligibilityWorkflow,
-  LegacyEligibilityReason,
   MaterialEligibilityResult,
 } from '@/features/scan/lib/ml/model1/types';
 import {
   continueLegacyToModel2IfConfirmed,
   continueToModel2IfConfirmed,
-  continueUncertainToModel2IfConfirmed,
-  eligibilityPrecheckReason,
   model1CapturePrecheckReason,
   uncertainEligibilityResult,
 } from '@/features/scan/lib/ml/model1/workflow';
 
 type CaptureInfo = {
   captureType: CaptureType;
+  zoomFactor?: number;
   sharpness: number | null;
   sharpnessPerPhoto: (number | null)[];
   sharpnessCheck: SharpnessCheckStatus;
@@ -73,7 +68,6 @@ type BlurPrompt = {
   sharpness: number | null;
   sharpnessPerPhoto: (number | null)[];
   lighting: LightingAssessment;
-  lensConfirmed: boolean;
   displayUri?: string;
 };
 
@@ -81,35 +75,42 @@ type DarkPrompt = {
   uris: string[];
   previewIndex: number;
   info: CaptureInfo;
-  lensConfirmed: boolean;
   displayUri?: string;
 };
 
-const LEGACY_PROMPT_COPY: Record<
-  LegacyEligibilityReason,
-  { title: string; message: string }
-> = {
-  capture_domain: {
-    title: 'Continue with this photo?',
-    message:
-      'The 200× material check was not completed. Continue to fabric identification?',
+type ConfirmedEligibilityWorkflow = Extract<
+  EligibilityWorkflow,
+  'live_assumed_200x_model1' | 'gallery_model1_fabric_user_confirmed' | 'legacy_user_confirmed'
+>;
+
+const LIVE_RETAKE_COPY = {
+  camera: {
+    title: "Couldn't capture the photos",
+    message: 'Wait for a clear camera preview, then retake.',
   },
-  capture_count: {
-    title: 'Continue with this scan?',
-    message:
-      'Three live photos were not captured. Continue to fabric identification?',
+  dark: {
+    title: 'This photo looks very dark',
+    message: 'Turn on the 200× lens LED or fill light, then retake.',
   },
-  quality_unchecked: {
-    title: 'Continue with this photo?',
-    message:
-      'Focus was not checked. Continue to fabric identification?',
-  },
-  quality_overridden: {
-    title: 'Continue with the blurry photo?',
-    message:
-      'This photo did not pass the focus check. Continue to fabric identification?',
+  detail: {
+    title: "Couldn't capture enough detail",
+    message: 'Adjust the lens, hold steady, and retake.',
   },
 };
+
+let hasDismissedScanGuideThisSession = false;
+
+function hasCompleteLiveMeasurements(
+  sharpness: CaptureInfo['sharpnessPerPhoto'],
+  lighting: LightingAssessment['perPhoto'],
+): boolean {
+  return (
+    sharpness.length === MODEL1_REQUIRED_CAPTURES &&
+    sharpness.every(Number.isFinite) &&
+    lighting.length === MODEL1_REQUIRED_CAPTURES &&
+    lighting.every((reading) => reading !== null && Number.isFinite(reading.meanLuma))
+  );
+}
 
 export default function ScanScreen() {
   const router = useRouter();
@@ -122,21 +123,20 @@ export default function ScanScreen() {
   const [captureInfo, setCaptureInfo] = useState<CaptureInfo | null>(null);
   const [blurPrompt, setBlurPrompt] = useState<BlurPrompt | null>(null);
   const [darkPrompt, setDarkPrompt] = useState<DarkPrompt | null>(null);
-  const [lensPromptVisible, setLensPromptVisible] = useState(false);
-  const [lensConfirmed, setLensConfirmed] = useState(isLensAttachedForSession);
-  const [lensRequiredHint, setLensRequiredHint] = useState(false);
+  const [liveRetake, setLiveRetake] = useState<keyof typeof LIVE_RETAKE_COPY | null>(null);
   const [eligibilityResult, setEligibilityResult] = useState<MaterialEligibilityResult | null>(null);
+  const [galleryCheckFailed, setGalleryCheckFailed] = useState(false);
   const [eligibilityDialogVisible, setEligibilityDialogVisible] = useState(false);
   const [acceptedEligibilityWorkflow, setAcceptedEligibilityWorkflow] =
-    useState<EligibilityWorkflow | null>(null);
+    useState<ConfirmedEligibilityWorkflow | null>(null);
   const [pendingSave, setPendingSave] = useState<{ result: ScanResult; photoUri: string } | null>(
     null,
   );
-  const [legacyPromptReason, setLegacyPromptReason] = useState<LegacyEligibilityReason | null>(null);
+  const [legacyPromptVisible, setLegacyPromptVisible] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState<AnalysisProgress | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
-  const [guideVisible, setGuideVisible] = useState(true);
+  const [guideVisible, setGuideVisible] = useState(() => !hasDismissedScanGuideThisSession);
   const [savedSellerLabel, setSavedSellerLabel] = useState<string | null>(null);
   const { captureFromCamera, captureFromGallery } = useFabricCapture();
   const hasPreview = Boolean(previewUri);
@@ -162,17 +162,18 @@ export default function ScanScreen() {
         setCaptureInfo(null);
         setBlurPrompt(null);
         setDarkPrompt(null);
-        setLensPromptVisible(false);
-        setLensConfirmed(isLensAttachedForSession());
-        setLensRequiredHint(false);
+        setLiveRetake(null);
         setEligibilityResult(null);
+        setGalleryCheckFailed(false);
         setEligibilityDialogVisible(false);
         setAcceptedEligibilityWorkflow(null);
         setPendingSave(null);
-        setLegacyPromptReason(null);
+        setLegacyPromptVisible(false);
         reopenFabricSheetOnFocusRef.current = false;
       }
-      setGuideVisible(true);
+      if (!hasDismissedScanGuideThisSession) {
+        setGuideVisible(true);
+      }
       setSavedSellerLabel(getLastSellerLabel());
       if (reopenFabricSheetOnFocusRef.current) {
         reopenFabricSheetOnFocusRef.current = false;
@@ -194,17 +195,17 @@ export default function ScanScreen() {
     setBurstUris(allUris);
     setCaptureInfo(info);
     setEligibilityResult(null);
+    setGalleryCheckFailed(false);
     setEligibilityDialogVisible(false);
     setAcceptedEligibilityWorkflow(null);
     setPendingSave(null);
-    setLegacyPromptReason(null);
+    setLegacyPromptVisible(false);
   };
 
   const commitOrPromptForDark = async (
     allUris: string[],
     info: CaptureInfo,
     previewIndex = 0,
-    confirmedLens = false,
     displayUri?: string,
   ) => {
     if (info.lighting.warnings.includes('very_dark')) {
@@ -212,7 +213,6 @@ export default function ScanScreen() {
         uris: allUris,
         previewIndex,
         info,
-        lensConfirmed: confirmedLens,
         displayUri,
       });
       return;
@@ -221,44 +221,72 @@ export default function ScanScreen() {
       allUris,
       info,
       previewIndex,
-      confirmedLens,
       displayUri,
     );
   };
 
-  const acceptCapture = async (
+  const acceptLiveCapture = async (
     uris: string[],
-    captureType: CaptureType,
     {
-      showSharpest = false,
+      showSharpest,
       measurements,
-      confirmedLens = false,
       displayUri,
+      zoomFactor,
     }: {
-      showSharpest?: boolean;
+      showSharpest: boolean;
       measurements?: SnapshotMeasurement[];
-      confirmedLens?: boolean;
       displayUri?: string;
-    } = {},
+      zoomFactor?: number;
+    },
   ) => {
-    const { verdict, lighting } =
-      measurements && measurements.length === uris.length
-        ? judgeCapture(
-            measurements.map((reading) => reading.sharpness),
-            measurements.map((reading) => reading.lighting),
-          )
-        : await checkCapture(uris);
-    const previewIndex = showSharpest ? sharpestIndex(verdict.readings) : 0;
+    if (uris.length !== MODEL1_REQUIRED_CAPTURES || uris.some((uri) => !uri)) {
+      setLiveRetake('camera');
+      return;
+    }
+
+    const sharpnessReadings = measurements?.map((reading) => reading.sharpness) ?? [];
+    const lightingReadings = measurements?.map((reading) => reading.lighting) ?? [];
+    const { verdict, lighting } = hasCompleteLiveMeasurements(sharpnessReadings, lightingReadings)
+      ? judgeCapture(sharpnessReadings, lightingReadings)
+      : await checkCapture(uris);
+    if (!verdict.measured || !hasCompleteLiveMeasurements(verdict.readings, lighting.perPhoto)) {
+      setLiveRetake('camera');
+      return;
+    }
+    if (lighting.warnings.includes('very_dark')) {
+      setLiveRetake('dark');
+      return;
+    }
+    if (verdict.blurry) {
+      setLiveRetake('detail');
+      return;
+    }
+
+    await startAutomaticMaterialCheck(
+      uris,
+      {
+        captureType: 'live_camera',
+        zoomFactor,
+        sharpness: verdict.sharpest,
+        sharpnessPerPhoto: verdict.readings,
+        sharpnessCheck: 'passed',
+        lighting,
+      },
+      showSharpest ? sharpestIndex(verdict.readings) : 0,
+      displayUri,
+    );
+  };
+
+  const acceptCapture = async (uris: string[], captureType: Exclude<CaptureType, 'live_camera'>) => {
+    const { verdict, lighting } = await checkCapture(uris);
     if (verdict.blurry) {
       setBlurPrompt({
         uris,
-        previewIndex,
+        previewIndex: 0,
         captureType,
         sharpness: verdict.sharpest,
         sharpnessPerPhoto: verdict.readings,
         lighting,
-        lensConfirmed: confirmedLens,
-        displayUri,
       });
       return;
     }
@@ -271,56 +299,62 @@ export default function ScanScreen() {
         sharpnessCheck: verdict.measured ? 'passed' : 'unchecked',
         lighting,
       },
-      previewIndex,
-      confirmedLens,
-      displayUri,
     );
   };
 
-  const handleUseBlurryAnyway = async () => {
+  const handleBlurPromptConfirm = async () => {
     const pending = blurPrompt;
     setBlurPrompt(null);
-    if (pending) {
-      await commitOrPromptForDark(
-        pending.uris,
-        {
-          captureType: pending.captureType,
-          sharpness: pending.sharpness,
-          sharpnessPerPhoto: pending.sharpnessPerPhoto,
-          sharpnessCheck: 'overridden',
-          lighting: pending.lighting,
-        },
-        pending.previewIndex,
-        pending.lensConfirmed,
-        pending.displayUri,
-      );
-    }
+    if (!pending || pending.captureType === 'live_camera') return;
+    await commitOrPromptForDark(
+      pending.uris,
+      {
+        captureType: pending.captureType,
+        sharpness: pending.sharpness,
+        sharpnessPerPhoto: pending.sharpnessPerPhoto,
+        sharpnessCheck: 'overridden',
+        lighting: pending.lighting,
+      },
+      pending.previewIndex,
+      pending.displayUri,
+    );
   };
 
-  const handleUseDarkAnyway = async () => {
+  const handleDarkPromptConfirm = async () => {
     const pending = darkPrompt;
     setDarkPrompt(null);
-    if (pending) {
-      await startAutomaticMaterialCheck(
-        pending.uris,
-        pending.info,
-        pending.previewIndex,
-        pending.lensConfirmed,
-        pending.displayUri,
-      );
-    }
+    if (!pending || pending.info.captureType === 'live_camera') return;
+    await startAutomaticMaterialCheck(
+      pending.uris,
+      pending.info,
+      pending.previewIndex,
+      pending.displayUri,
+    );
   };
 
   const runModel2Analysis = async (
     photoUri: string,
     photoUris: string[],
     eligibility: MaterialEligibilityResult,
-    workflow: EligibilityWorkflow,
+    workflow: ConfirmedEligibilityWorkflow,
   ) => {
+    const captureType = captureInfo?.captureType ?? 'gallery';
     const model1Evaluated = workflow !== 'legacy_user_confirmed';
-    const lensConfirmed =
-      workflow === 'verified_200x_model1' ||
-      workflow === 'model1_uncertain_user_confirmed';
+    if (model1Evaluated && eligibility.route !== 'fabric') return;
+    if (captureType === 'gallery' && workflow !== 'gallery_model1_fabric_user_confirmed') {
+      return;
+    }
+    if (
+      captureInfo?.captureType === 'live_camera' &&
+      (workflow !== 'live_assumed_200x_model1' ||
+        photoUris.length !== MODEL1_REQUIRED_CAPTURES ||
+        captureInfo.sharpnessCheck !== 'passed' ||
+        !hasCompleteLiveMeasurements(captureInfo.sharpnessPerPhoto, captureInfo.lighting.perPhoto) ||
+        captureInfo.lighting.warnings.includes('very_dark'))
+    ) {
+      return;
+    }
+
     setAnalysisProgress({ stage: 'loading_model' });
     setIsAnalyzing(true);
     let step: 'analyze' | 'save' = 'analyze';
@@ -329,8 +363,9 @@ export default function ScanScreen() {
         sellerLabel: getLastSellerLabel(),
         imageUris: photoUris,
         capture: {
-          captureType: captureInfo?.captureType ?? 'gallery',
-          clipOnLens: lensConfirmed ? true : undefined,
+          captureType,
+          clipOnLens: undefined,
+          zoomFactor: captureInfo?.zoomFactor,
           sharpness: captureInfo?.sharpness ?? null,
           sharpnessPerPhoto: captureInfo?.sharpnessPerPhoto,
           lighting: captureInfo?.lighting,
@@ -338,8 +373,9 @@ export default function ScanScreen() {
           eligibility: {
             ...eligibility,
             captures: eligibility.captures.map((capture) => ({ ...capture })),
-            lensConfirmed,
-            model1Approved: workflow === 'verified_200x_model1',
+            // Keep the Fabric decision separate from verified-lens approval.
+            lensConfirmed: false,
+            model1Approved: false,
             model1Evaluated,
             workflow,
             userConfirmedModel2: true,
@@ -390,11 +426,9 @@ export default function ScanScreen() {
       const result = await evaluateGalleryMaterialEligibility(photoUri, setAnalysisProgress);
       setEligibilityResult(result);
       setEligibilityDialogVisible(true);
-    } catch (error) {
-      showAlert(
-        'Could not check material',
-        error instanceof Error ? error.message : 'Please choose another image and try again.',
-      );
+    } catch {
+      setGalleryCheckFailed(true);
+      setEligibilityDialogVisible(true);
     } finally {
       setIsAnalyzing(false);
     }
@@ -404,9 +438,16 @@ export default function ScanScreen() {
     photoUris: string[],
     info: CaptureInfo,
     previewIndex: number,
-    confirmedLens: boolean,
     displayUri?: string,
   ) => {
+    if (info.captureType === 'live_camera' && model1CapturePrecheckReason({
+      captureCount: photoUris.length,
+      captureType: info.captureType,
+      sharpnessCheck: info.sharpnessCheck,
+    })) {
+      setLiveRetake('camera');
+      return;
+    }
     const selectedPreview = photoUris[previewIndex] ?? photoUris[0];
     commitPreviewUri(photoUris, info, previewIndex, displayUri);
 
@@ -420,27 +461,9 @@ export default function ScanScreen() {
       return;
     }
 
-    const reason =
-      info.captureType === 'live_camera'
-        ? eligibilityPrecheckReason({
-            captureCount: photoUris.length,
-            captureType: info.captureType,
-            lensConfirmed: confirmedLens,
-            sharpnessCheck: info.sharpnessCheck,
-          })
-        : model1CapturePrecheckReason({
-            captureCount: photoUris.length,
-            captureType: info.captureType,
-            sharpnessCheck: info.sharpnessCheck,
-          });
-    if (reason) {
-      const result = uncertainEligibilityResult(reason, photoUris.length);
-      setEligibilityResult(result);
-      if (reason === 'lens_unconfirmed') {
-        setEligibilityDialogVisible(true);
-      } else {
-        setLegacyPromptReason(reason);
-      }
+    if (info.captureType === 'system_camera') {
+      setEligibilityResult(uncertainEligibilityResult('capture_domain', photoUris.length));
+      setLegacyPromptVisible(true);
       return;
     }
 
@@ -449,71 +472,45 @@ export default function ScanScreen() {
 
   const guideAspect = () => cameraGuideRef.current?.getGuideAspect() ?? 1;
 
-  const performTakePhoto = async (confirmedLens: boolean) => {
-    if (busy) {
+  const handleTakePhoto = async () => {
+    if (busy || hasPreview || liveRetake) {
       return;
     }
 
+    const camera = cameraGuideRef.current;
+    const isLiveAttempt = camera?.hasLiveCamera();
     setIsCapturing(true);
     try {
-      let photoUris: string[] | null = null;
-      let captureType: CaptureType = 'live_camera';
-      let showSharpest = false;
-      let measurements: SnapshotMeasurement[] | undefined;
-      let displayUri: string | undefined;
-
-      if (cameraGuideRef.current?.hasLiveCamera()) {
-        const liveCapture = await cameraGuideRef.current.captureAndCrop();
-        photoUris = liveCapture?.uris ?? null;
-        showSharpest = liveCapture?.method === 'snapshot';
-        measurements = liveCapture?.measurements;
-        displayUri = liveCapture?.displayUri;
-      }
-
-      if (!photoUris || photoUris.length === 0) {
-        const singleUri = await captureFromCamera(guideAspect());
-        photoUris = singleUri ? [singleUri] : null;
-        captureType = Platform.OS === 'web' ? 'gallery' : 'system_camera';
-      }
-
-      if (photoUris && photoUris.length > 0) {
-        await acceptCapture(photoUris, captureType, {
-          showSharpest,
-          measurements,
-          confirmedLens: captureType === 'live_camera' ? confirmedLens : false,
-          displayUri,
+      if (isLiveAttempt) {
+        const capture = await camera?.captureAndCrop();
+        if (!capture) {
+          setLiveRetake('camera');
+          return;
+        }
+        await acceptLiveCapture(capture.uris, {
+          showSharpest: capture.method === 'snapshot',
+          measurements: capture.measurements,
+          displayUri: capture.displayUri,
+          zoomFactor: capture.zoomFactor,
         });
+        return;
       }
+
+      const uri = await captureFromCamera(guideAspect());
+      if (uri) await acceptCapture([uri], Platform.OS === 'web' ? 'gallery' : 'system_camera');
     } catch (error) {
-      showAlert(
-        'Could not capture photo',
-        error instanceof Error ? error.message : 'Please try again.',
-      );
+      if (isLiveAttempt) {
+        console.warn('[TELA-TELL] live capture failed:', error);
+        setLiveRetake('camera');
+      } else {
+        showAlert(
+          'Could not capture photo',
+          error instanceof Error ? error.message : 'Please try again.',
+        );
+      }
     } finally {
       setIsCapturing(false);
     }
-  };
-
-  const handleTakePhoto = async () => {
-    if (busy) {
-      return;
-    }
-    if (cameraGuideRef.current?.hasLiveCamera() && !lensConfirmed) {
-      setLensRequiredHint(true);
-      return;
-    }
-    await performTakePhoto(lensConfirmed);
-  };
-
-  const handleToggleLens = () => {
-    if (busy) return;
-    setLensRequiredHint(false);
-    if (lensConfirmed) {
-      setLensConfirmed(false);
-      setLensAttachedForSession(false);
-      return;
-    }
-    setLensPromptVisible(true);
   };
 
   const handleUpload = async () => {
@@ -525,7 +522,7 @@ export default function ScanScreen() {
     try {
       const photoUri = await captureFromGallery();
       if (photoUri) {
-        await acceptCapture([photoUri], 'gallery', { confirmedLens: false });
+        await acceptCapture([photoUri], 'gallery');
       }
     } catch (error) {
       showAlert(
@@ -577,45 +574,23 @@ export default function ScanScreen() {
     }
   };
 
-  const handleConfirmLens = () => {
-    setLensPromptVisible(false);
-    setLensConfirmed(true);
-    setLensAttachedForSession(true);
-    setLensRequiredHint(false);
-  };
-
   const handleEligibilityContinue = () => {
     const result = eligibilityResult;
-    if (!result || !previewUri) return;
-    if (result.route === 'non_fabric') return;
+    if (result?.route !== 'fabric' || !previewUri || !eligibilityDialogVisible || busy) return;
     setEligibilityDialogVisible(false);
-    if (result.route === 'fabric') {
-      const workflow: EligibilityWorkflow =
-        captureInfo?.captureType === 'gallery'
-          ? 'gallery_model1_fabric_user_confirmed'
-          : 'verified_200x_model1';
-      setAcceptedEligibilityWorkflow(workflow);
-      void continueToModel2IfConfirmed(result, true, () =>
-        runModel2Analysis(previewUri, burstUris, result, workflow),
-      );
-      return;
-    }
-    if (result.route === 'uncertain') {
-      const workflow: EligibilityWorkflow =
-        captureInfo?.captureType === 'gallery'
-          ? 'gallery_model1_uncertain_user_confirmed'
-          : 'model1_uncertain_user_confirmed';
-      setAcceptedEligibilityWorkflow(workflow);
-      void continueUncertainToModel2IfConfirmed(result, true, () =>
-        runModel2Analysis(previewUri, burstUris, result, workflow),
-      );
-    }
+    const workflow = captureInfo?.captureType === 'gallery'
+      ? 'gallery_model1_fabric_user_confirmed'
+      : 'live_assumed_200x_model1';
+    setAcceptedEligibilityWorkflow(workflow);
+    void continueToModel2IfConfirmed(result, true, () =>
+      runModel2Analysis(previewUri, burstUris, result, workflow),
+    );
   };
 
   const handleLegacyContinue = () => {
-    const reason = legacyPromptReason;
-    if (!reason || !previewUri) return;
-    setLegacyPromptReason(null);
+    if (!legacyPromptVisible || captureInfo?.captureType !== 'system_camera' || !previewUri) return;
+    setLegacyPromptVisible(false);
+    const reason = 'capture_domain';
     const eligibility = uncertainEligibilityResult(reason, burstUris.length);
     setEligibilityResult(eligibility);
     setAcceptedEligibilityWorkflow('legacy_user_confirmed');
@@ -627,6 +602,7 @@ export default function ScanScreen() {
   const handleEligibilityRescan = () => {
     const reselectGallery = captureInfo?.captureType === 'gallery';
     setEligibilityResult(null);
+    setGalleryCheckFailed(false);
     setEligibilityDialogVisible(false);
     setAcceptedEligibilityWorkflow(null);
     setPendingSave(null);
@@ -634,9 +610,7 @@ export default function ScanScreen() {
     setDisplayPreviewUri(null);
     setBurstUris([]);
     setCaptureInfo(null);
-    setLensPromptVisible(false);
-    setLensRequiredHint(false);
-    setLegacyPromptReason(null);
+    setLegacyPromptVisible(false);
     reopenFabricSheetOnFocusRef.current = false;
     if (reselectGallery) void handleUpload();
   };
@@ -650,13 +624,12 @@ export default function ScanScreen() {
     setDisplayPreviewUri(null);
     setBurstUris([]);
     setCaptureInfo(null);
-    setLensPromptVisible(false);
-    setLensRequiredHint(false);
     setEligibilityResult(null);
+    setGalleryCheckFailed(false);
     setEligibilityDialogVisible(false);
     setAcceptedEligibilityWorkflow(null);
     setPendingSave(null);
-    setLegacyPromptReason(null);
+    setLegacyPromptVisible(false);
     reopenFabricSheetOnFocusRef.current = false;
   };
 
@@ -696,10 +669,10 @@ export default function ScanScreen() {
   const showCaptureControls =
     !busy &&
     !eligibilityDialogVisible &&
-    legacyPromptReason === null &&
+    !legacyPromptVisible &&
+    liveRetake === null &&
     blurPrompt === null &&
-    darkPrompt === null &&
-    !lensPromptVisible;
+    darkPrompt === null;
   const showInactiveCameraControls =
     !showCaptureControls && captureInfo?.captureType !== 'gallery';
   const previewBottomReserve = hasPreview ? 0 : 200;
@@ -708,24 +681,9 @@ export default function ScanScreen() {
     <View style={styles.root}>
       <AnalyzingModal visible={isAnalyzing} progress={analysisProgress} />
       <ConfirmDialog
-        visible={lensPromptVisible}
-        title="Confirm the 200× lens"
-        message="Is the TELA-TELL 200× clip-on lens attached and aligned over the camera?"
-        confirmLabel="Yes, lens attached"
-        cancelLabel="Cancel"
-        onConfirm={handleConfirmLens}
-        onCancel={() => setLensPromptVisible(false)}
-      />
-      <ConfirmDialog
-        visible={legacyPromptReason !== null}
-        title={
-          legacyPromptReason
-            ? LEGACY_PROMPT_COPY[legacyPromptReason].title
-            : 'Continue with this photo?'
-        }
-        message={
-          legacyPromptReason ? LEGACY_PROMPT_COPY[legacyPromptReason].message : undefined
-        }
+        visible={legacyPromptVisible}
+        title="Continue with this photo?"
+        message="The 200× material check was not completed. Continue to fabric identification?"
         confirmLabel="Continue Anyway"
         cancelLabel="Rescan"
         onConfirm={handleLegacyContinue}
@@ -751,9 +709,25 @@ export default function ScanScreen() {
         }
         onContinue={handleEligibilityContinue}
         onRescan={handleEligibilityRescan}
-        onDismiss={() => setEligibilityDialogVisible(false)}
+        onDismiss={
+          captureInfo?.captureType === 'live_camera' && eligibilityResult?.route === 'uncertain'
+            ? handleEligibilityRescan
+            : () => setEligibilityDialogVisible(false)
+        }
         experimentalGallery={captureInfo?.captureType === 'gallery'}
+        galleryCheckFailed={eligibilityDialogVisible && galleryCheckFailed}
       />
+      {liveRetake && (
+        <ConfirmDialog
+          visible
+          title={LIVE_RETAKE_COPY[liveRetake].title}
+          message={LIVE_RETAKE_COPY[liveRetake].message}
+          confirmLabel="Retake Photo"
+          cancelLabel={null}
+          onConfirm={() => setLiveRetake(null)}
+          onCancel={() => setLiveRetake(null)}
+        />
+      )}
       <ConfirmDialog
         visible={blurPrompt !== null}
         title="This photo looks blurry"
@@ -764,7 +738,7 @@ export default function ScanScreen() {
         }
         confirmLabel="Use anyway"
         cancelLabel={blurPrompt?.captureType === 'gallery' ? 'Choose another' : 'Retake'}
-        onConfirm={handleUseBlurryAnyway}
+        onConfirm={handleBlurPromptConfirm}
         onCancel={() => setBlurPrompt(null)}
       />
       <ConfirmDialog
@@ -773,7 +747,7 @@ export default function ScanScreen() {
         message="Add more light or move somewhere brighter for a clearer scan."
         confirmLabel="Use Anyway"
         cancelLabel="Retake Photo"
-        onConfirm={handleUseDarkAnyway}
+        onConfirm={handleDarkPromptConfirm}
         onCancel={() => setDarkPrompt(null)}
       />
 
@@ -784,12 +758,15 @@ export default function ScanScreen() {
         isAnalyzing={isAnalyzing}
         isProcessing={Platform.OS === 'android' && isCapturing}
         guideVisible={guideVisible}
-        onDismissGuide={() => setGuideVisible(false)}
+        onDismissGuide={() => {
+          hasDismissedScanGuideThisSession = true;
+          setGuideVisible(false);
+        }}
         onShowGuide={() => setGuideVisible(true)}
         contentTopInset={insets.top + 10}
         bottomReserve={previewBottomReserve}
+        zoomBadgeBottom={Math.max(insets.bottom, 12) + 142}
         showGuideOnPreview={captureInfo?.captureType === 'live_camera'}
-        lensRequiredHint={lensRequiredHint}
         onBack={handleBack}
       />
 
@@ -810,9 +787,6 @@ export default function ScanScreen() {
               onUpload={handleUpload}
               onTryAnother={handleTryAnother}
               isAnalyzing={false}
-              showLensToggle
-              lensConfirmed={lensConfirmed}
-              onToggleLens={handleToggleLens}
             />
           </View>
         ) : !showCaptureControls ? null : hasPreview ? (
@@ -860,9 +834,6 @@ export default function ScanScreen() {
             onUpload={handleUpload}
             onTryAnother={handleTryAnother}
             isAnalyzing={busy}
-            showLensToggle
-            lensConfirmed={lensConfirmed}
-            onToggleLens={handleToggleLens}
           />
         )}
       </View>

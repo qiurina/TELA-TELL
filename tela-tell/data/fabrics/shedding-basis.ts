@@ -136,7 +136,7 @@ export const SHEDDING_BASIS_CLAIMS: EcoClaim[] = [
   {
     kind: 'tradeoff',
     aspect: 'Wear and age',
-    text: 'Studies disagree on whether worn fabrics shed more than new ones. One found worn knits shed more; another found polyester fleece release fell and then stayed low from the eighth wash on.',
+    text: 'Studies disagree on whether worn fabrics shed more than new ones. One found worn knits shed more, while another found polyester fleece release fell and then stayed low from the eighth wash on.',
     sourceIds: ['carney-almroth-2018', 'lant-2020'],
   },
   {

@@ -23,7 +23,7 @@ type ScanHistoryCardProps = {
 type PillTone = 'alert' | 'ok' | 'caution' | 'neutral';
 
 const LABEL_PILL: Partial<Record<DeclaredLabelStatus, { text: string; tone: PillTone }>> = {
-  mismatch: { text: 'Label Mismatch', tone: 'alert' },
+  mismatch: { text: 'Differs from label', tone: 'alert' },
   weak: { text: 'Partly matches', tone: 'caution' },
   unreadable: { text: "Can't check label", tone: 'neutral' },
   match: { text: 'Label matches', tone: 'ok' },
@@ -41,8 +41,8 @@ const MATERIAL_SAFETY_PILL: Record<
   NonNullable<RecentScanPreview['materialSafety']>,
   { text: string; tone: PillTone }
 > = {
-  unclear: { text: 'Material unclear', tone: 'neutral' },
-  caution: { text: 'Not confirmed', tone: 'neutral' },
+  unclear: { text: 'Check care tag', tone: 'caution' },
+  caution: { text: 'Check care tag', tone: 'caution' },
 };
 
 const UNSURE_AMBER = '#b45309';
@@ -75,11 +75,11 @@ export function ScanHistoryCard({
     : materialSafety === 'unclear'
       ? 'Material unclear'
       : materialSafety === 'caution'
-        ? `${scan.primaryFabric} (not confirmed)`
+        ? `Possible ${scan.primaryFabric}`
         : scan.primaryFabric;
   const subtitle = unsureText
     ? unsureText.subtitle
-    : materialSafety
+    : materialSafety === 'unclear'
       ? `Possible match: ${scan.composition}`
       : scan.composition;
 

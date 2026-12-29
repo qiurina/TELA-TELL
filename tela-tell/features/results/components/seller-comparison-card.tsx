@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CardLink } from '@/components/ui/card-link';
 import { InfoSheet } from '@/components/ui/info-sheet';
-import { CircleCheck, Tag, TriangleAlert } from '@/components/ui/lucide-icons';
+import { ChevronRight, CircleCheck, Tag, TriangleAlert } from '@/components/ui/lucide-icons';
 import { StatusCard } from '@/components/ui/status-card';
+import { BrandColors } from '@/constants/brand';
 import type { StatusTone } from '@/constants/status-colors';
 import { Type } from '@/constants/typography';
 import {
@@ -98,12 +99,19 @@ export function SellerComparisonCard({
           </View>
           <View style={styles.divider} />
           <View style={styles.compareCol}>
-            <Text style={styles.compareLabel}>SCAN FOUND</Text>
+            <Text style={styles.compareLabel}>TOP PREDICTION</Text>
             <Text style={styles.compareValue}>{detectedLabel}</Text>
           </View>
         </View>
 
         {detail ? <Text style={styles.message}>{detail}</Text> : null}
+
+        {onAddLabel ? (
+          <View style={styles.editFooter}>
+            <Text style={styles.editFooterText}>Edit stated label</Text>
+            <ChevronRight size={15} color={BrandColors.primaryDark} strokeWidth={2.25} />
+          </View>
+        ) : null}
       </StatusCard>
     </Pressable>
   );
@@ -113,6 +121,11 @@ const styles = StyleSheet.create({
   compareRow: {
     flexDirection: 'row',
     gap: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: BrandColors.borderLight,
+    backgroundColor: '#F7F9FA',
+    padding: 12,
   },
   compareCol: {
     flex: 1,
@@ -128,8 +141,20 @@ const styles = StyleSheet.create({
     ...Type.secondary,
   },
   divider: {
-    width: 1,
-    backgroundColor: 'rgba(0,0,0,0.08)',
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: BrandColors.border,
+  },
+  editFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    paddingBottom: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BrandColors.borderLight,
+  },
+  editFooterText: {
+    ...Type.link,
   },
   pressed: {
     opacity: 0.88,

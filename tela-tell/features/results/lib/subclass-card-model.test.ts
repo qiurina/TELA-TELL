@@ -158,6 +158,7 @@ describe('the ordinary card', () => {
         { id: 'Cotton/Cotton Twill', name: 'Cotton Twill', percent: 33, flag: null },
         { id: 'Cotton/Cotton Jersey', name: 'Cotton Jersey', percent: 8, flag: null },
       ],
+      usesJointScores: false,
       safety: 'none',
       singleType: false,
       scoreCaption: null,
@@ -165,8 +166,32 @@ describe('the ordinary card', () => {
       headline: null,
       headlineSubtitle: null,
       notices: [],
+      lookAlikeNote: null,
       syntheticCaution: 'none',
+      syntheticMaterial: null,
     });
+  });
+
+  it('displays jointPercent as the primary bar when saved, preventing +40 pp conditional inflation', () => {
+    const model = build({
+      subclasses: {
+        taxonomyId: SUB37_TAXONOMY_ID,
+        modelVersion: VERSION,
+        parent: 'Cotton',
+        items: [{ id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 100, jointPercent: 60 }],
+      },
+    });
+    expect(model?.usesJointScores).toBe(true);
+    expect(model?.rows).toEqual([
+      { id: 'Cotton/Cotton Denim', name: 'Cotton Denim', percent: 60, flag: null },
+    ]);
+  });
+
+  it('hides the card when hierarchicalDisagreement is true', () => {
+    const model = build({
+      subclasses: { ...COTTON, hierarchicalDisagreement: true },
+    });
+    expect(model).toBeNull();
   });
 
   it('shows fewer than 3 when fewer are supported, and still shows their scores when there is a choice', () => {
@@ -212,19 +237,16 @@ describe('a main fabric with only one type in our list (no misleading 100%)', ()
   });
 
   it.each([
-    ['Leather', 'Leather/Leatherette', /recorded as imitation leather/],
-    ['Suede', 'Suede/Suede Gamusa', /not independently checked/],
-  ])('keeps the identity, label and safety notice for %s, but no score (%s)', (parent, id, noteText) => {
+    ['Leather', 'Leather/Leatherette', 'Leatherette'],
+    ['Suede', 'Suede/Suede Gamusa', 'Suede Gamusa'],
+  ])('keeps the identity, synthetic flag and syntheticMaterial override for %s, with no score (%s)', (parent, id, label) => {
     const model = single(parent, id);
     expect(model?.singleType).toBe(true);
-    expect(model?.rows[0]).toEqual({ id, name: id.split('/')[1], percent: null, flag: 'unclear' });
-    expect(model?.safety).toBe('unclear');
-    expect(model?.adviceWithheld).toBe(true);
-    expect(model?.headline).toBe('Material unclear');
-    const notices = (model?.notices ?? []).join('\n');
-    expect(notices).toContain(SUBCLASS_CARD_COPY.unclearLead);
-    expect(notices).toMatch(noteText);
-    expect(notices).toContain(SUBCLASS_CARD_COPY.hiddenInfo);
+    expect(model?.rows[0]).toEqual({ id, name: label, percent: null, flag: 'synthetic' });
+    expect(model?.safety).toBe('none');
+    expect(model?.adviceWithheld).toBe(false);
+    expect(model?.syntheticMaterial?.label).toBe(label);
+    expect(model?.notices).toEqual([]);
   });
 
   it.each(SINGLE_TYPE_PARENTS)('never gives a 100% or any score for %o', ({ parent, id }) => {
@@ -238,37 +260,34 @@ describe('a main fabric with only one type in our list (no misleading 100%)', ()
   });
 });
 
-describe('"Material unclear" (disputed subclasses)', () => {
+describe('subclass-driven synthetic classification (Leatherette, Suede Gamusa, Synthetic Silk Velvet)', () => {
   it.each([
-    ['Silk', 'Silk/Synthetic Silk Velvet', /recorded as a synthetic velvet/, /synthetic or imitation material/],
-    ['Leather', 'Leather/Leatherette', /recorded as imitation leather/, /synthetic or imitation material/],
-    ['Suede', 'Suede/Suede Gamusa', /not independently checked/, /synthetic look-alike can't be ruled out/],
-  ])('is unclear when %s is the top match (%s)', (parent, id, noteText, syntheticText) => {
+    ['Silk', 'Silk/Synthetic Silk Velvet', 'Synthetic Silk Velvet'],
+    ['Leather', 'Leather/Leatherette', 'Leatherette'],
+    ['Suede', 'Suede/Suede Gamusa', 'Suede Gamusa'],
+  ])('classifies %s as synthetic based on its top subclass (%s)', (parent, id, label) => {
     const model = single(parent, id);
-    expect(model?.safety).toBe('unclear');
-    expect(model?.adviceWithheld).toBe(true);
-    expect(model?.rows[0].flag).toBe('unclear');
-    expect(model?.headline).toBe('Material unclear');
-    expect(model?.headlineSubtitle).toBe('Possible matches only');
-    const notices = (model?.notices ?? []).join('\n');
-    expect(notices).toContain(SUBCLASS_CARD_COPY.unclearLead);
-    expect(notices).toMatch(noteText);
-    expect(notices).toMatch(syntheticText);
-    expect(notices).toContain(SUBCLASS_CARD_COPY.hiddenInfo);
+    expect(model?.safety).toBe('none');
+    expect(model?.adviceWithheld).toBe(false);
+    expect(model?.rows[0].flag).toBe('synthetic');
+    expect(model?.syntheticMaterial?.label).toBe(label);
+    expect(model?.notices).toEqual([]);
   });
 
-  it('is unclear when a disputed subclass is only second or third, not just the highest', () => {
+  it('falls back to caution when a synthetic subclass is second or third behind a natural top subclass', () => {
     const second = silk(['Jacquard Silk', 60], ['Synthetic Silk Velvet', 40]);
-    expect(second?.safety).toBe('unclear');
-    expect(second?.rows.map((row) => row.flag)).toEqual([null, 'unclear']);
+    expect(second?.safety).toBe('caution');
+    expect(second?.syntheticMaterial).toBeNull();
+    expect(second?.rows.map((row) => row.flag)).toEqual([null, 'synthetic']);
     const third = silk(['Jacquard Silk', 50], ['Mikado Silk', 30], ['Synthetic Silk Velvet', 20]);
-    expect(third?.safety).toBe('unclear');
+    expect(third?.safety).toBe('caution');
     expect(third?.adviceWithheld).toBe(true);
-    expect(third?.rows.map((row) => row.flag)).toEqual([null, null, 'unclear']);
+    expect(third?.syntheticMaterial).toBeNull();
+    expect(third?.rows.map((row) => row.flag)).toEqual([null, null, 'synthetic']);
   });
 
-  it('is unclear, not just cautious, when both tiers are present', () => {
-    expect(silk(['Charmeuse Silk', 60], ['Synthetic Silk Velvet', 40])?.safety).toBe('unclear');
+  it('keeps caution when a look-alike weave is top and a synthetic subclass is second', () => {
+    expect(silk(['Charmeuse Silk', 60], ['Synthetic Silk Velvet', 40])?.safety).toBe('caution');
   });
 
   it('keeps the scores of a flagged result that has a choice of types', () => {
@@ -277,51 +296,47 @@ describe('"Material unclear" (disputed subclasses)', () => {
     expect(model?.scoreCaption).toBeNull();
   });
 
-  it('says plainly these are possible matches and never that the material is confirmed', () => {
-    const text = (silk(['Synthetic Silk Velvet', 100])?.notices ?? []).join('\n');
-    expect(text).toMatch(/possible matches/);
+  it('never states that a cautioned mixed result is confirmed and always tells the user to check the care tag', () => {
+    const text = (silk(['Jacquard Silk', 60], ['Synthetic Silk Velvet', 40])?.notices ?? []).join('\n');
+    expect(text).toMatch(/care tag/i);
     expect(text).not.toMatch(CONFIRMED_CLAIM);
   });
 });
 
-describe('the middle caution tier (Charmeuse Silk, Satin Silk, Wool Felt)', () => {
+describe('look-alike weaves (Charmeuse Silk, Satin Silk, Wool Felt)', () => {
   it.each([
     ['Silk', 'Silk/Charmeuse Silk', /Charmeuse is a weave/],
     ['Silk', 'Silk/Satin Silk', /Satin is a weave/],
-    ['Wool', 'Wool/Wool Felt', /Felt can be made from wool or from synthetic fibers/],
-  ])('is "not confirmed" when %s is shown as %s', (parent, id, noteText) => {
+    ['Wool', 'Wool/Wool Felt', /Felt can be made from wool or synthetic fibers/],
+  ])('keeps full results visible with a quiet look-alike note when %s is shown as %s', (parent, id, noteText) => {
     const model = single(parent, id);
-    expect(model?.safety).toBe('caution');
-    expect(model?.adviceWithheld).toBe(true);
-    expect(model?.rows[0].flag).toBe('caution');
-    expect(model?.headline).toBe('Material not confirmed');
-    const notices = (model?.notices ?? []).join('\n');
-    expect(notices).toContain(SUBCLASS_CARD_COPY.cautionLead);
-    expect(notices).toMatch(noteText);
-    expect(notices).toContain(SUBCLASS_CARD_COPY.syntheticPossible);
-    expect(notices).not.toContain(SUBCLASS_CARD_COPY.unclearLead);
+    expect(model?.safety).toBe('none');
+    expect(model?.adviceWithheld).toBe(false);
+    expect(model?.rows[0].flag).toBeNull();
+    expect(model?.headline).toBeNull();
+    expect(model?.notices).toEqual([]);
+    expect(model?.lookAlikeNote).toMatch(noteText);
   });
 
-  it('applies when the look-alike is only third among the shown matches', () => {
+  it('includes the quiet look-alike note when Satin Silk is third among shown matches', () => {
     const model = silk(['Jacquard Silk', 50], ['Mikado Silk', 30], ['Satin Silk', 20]);
-    expect(model?.safety).toBe('caution');
-    expect(model?.rows.map((row) => row.flag)).toEqual([null, null, 'caution']);
+    expect(model?.safety).toBe('none');
+    expect(model?.adviceWithheld).toBe(false);
+    expect(model?.lookAlikeNote).toMatch(/Satin is a weave/);
   });
 
-  it('leaves silk subclasses that were not flagged as an ordinary card', () => {
+  it('leaves silk subclasses that were not flagged as an ordinary card with no look-alike note', () => {
     const model = silk(['Jacquard Silk', 60], ['Mikado Silk', 25], ['Shantung Silk', 15]);
     expect(model?.safety).toBe('none');
     expect(model?.adviceWithheld).toBe(false);
+    expect(model?.lookAlikeNote).toBeNull();
   });
 });
 
 describe('wording is simple, consistent and honest', () => {
   const FLAGGED = [
-    silk(['Synthetic Silk Velvet', 100]),
-    silk(['Charmeuse Silk', 60], ['Satin Silk', 40]),
-    single('Leather', 'Leather/Leatherette'),
-    single('Suede', 'Suede/Suede Gamusa'),
-    single('Wool', 'Wool/Wool Felt'),
+    silk(['Jacquard Silk', 60], ['Synthetic Silk Velvet', 40]),
+    silk(['Charmeuse Silk', 60], ['Synthetic Silk Velvet', 40]),
   ];
 
   function allCopy(): string {
@@ -350,7 +365,7 @@ describe('wording is simple, consistent and honest', () => {
     expect(SUBCLASS_CARD_COPY.title('Polyester')).toBe('POSSIBLE POLYESTER SUBTYPES');
     expect(SUBCLASS_CARD_COPY.title('Silk')).toBe('POSSIBLE SILK SUBTYPES');
     expect(allCopy()).not.toMatch(/\bAI\b/);
-    expect(SUBCLASS_CARD_COPY.headlineSubtitle).toBe('Possible matches only');
+    expect(SUBCLASS_CARD_COPY.headlineSubtitle).toBe('Fiber not confirmed');
   });
 
   it('never claims a fiber, health, environmental or genuine-leather fact, or a confirmed material', () => {
@@ -364,30 +379,22 @@ describe('wording is simple, consistent and honest', () => {
     expect(SUBCLASS_CARD_COPY).not.toHaveProperty('mainScoreCaption');
   });
 
-  it('explains what each score is a share of in the (i) sheets', () => {
+  it('explains subtype scores and 37-type limits concisely in the (i) sheet without duplicating main percentages', () => {
     const sections = SUBCLASS_CARD_COPY.infoSections;
     expect(sections.map((section) => section.heading)).toEqual([
-      'Main fabric scores',
-      'Possible match scores',
+      'Subtype scores',
       'A high score is not certainty',
-      'Not confirmed',
     ]);
-    expect(sections[0].body).toMatch(/across all fabrics/);
+    expect(sections[0].body).toMatch(/overall prediction across all fabrics/);
+    expect(sections[0].body).toMatch(/never exceeds the main fabric score/);
     expect(sections[0].body).toMatch(/Not fiber composition/);
-    expect(sections[1].body).toMatch(/among the types of the selected main fabric only/);
-    expect(sections[1].body).toMatch(/Not fiber composition/);
-    const both = SUBCLASS_CARD_COPY.mainScoreInfoSection;
-    expect(both.heading).toBe('Two kinds of scores');
-    expect(both.body).toMatch(/across all fabrics/);
-    expect(both.body).toMatch(/among the types of the selected main fabric only/);
-    expect(both.body).toMatch(/Neither is fiber composition/);
+    expect(sections[1].body).toMatch(/not confirmed fiber content/);
   });
 
-  it('keeps the care-tag advice in the (i) sheet and in every notice', () => {
-    expect(SUBCLASS_CARD_COPY.infoSections[3].body).toMatch(/Possible matches are not confirmed/);
-    expect(SUBCLASS_CARD_COPY.infoSections[3].body).toMatch(/care tag/);
+  it('keeps the caution notice focused without repeating care-tag instructions across every line', () => {
+    expect(SUBCLASS_CARD_COPY.cautionNoticeTitle).toMatch(/care tag/i);
     for (const model of FLAGGED) {
-      expect((model?.notices ?? []).join('\n')).toMatch(/care tag/);
+      expect((model?.notices ?? []).join('\n')).toMatch(/hidden when the fiber is not confirmed/i);
     }
   });
 
@@ -419,14 +426,18 @@ describe('resolveAdviceVisibility', () => {
     });
   });
 
-  it('hides advice and the fiber preview for both flagged tiers, also when there is only one type', () => {
+  it('hides advice for mixed natural + secondary synthetic results, while keeping look-alike weaves and synthetic overrides visible', () => {
+    expect(
+      resolveAdviceVisibility(false, silk(['Jacquard Silk', 60], ['Synthetic Silk Velvet', 40])),
+    ).toEqual({ hideAdvice: true, hideFiberPreview: true });
     for (const card of [
-      silk(['Synthetic Silk Velvet', 100]),
       silk(['Satin Silk', 100]),
+      single('Wool', 'Wool/Wool Felt'),
+      silk(['Synthetic Silk Velvet', 100]),
       single('Leather', 'Leather/Leatherette'),
       single('Suede', 'Suede/Suede Gamusa'),
     ]) {
-      expect(resolveAdviceVisibility(false, card)).toEqual({ hideAdvice: true, hideFiberPreview: true });
+      expect(resolveAdviceVisibility(false, card)).toEqual({ hideAdvice: false, hideFiberPreview: false });
     }
   });
 });

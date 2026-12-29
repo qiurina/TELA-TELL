@@ -1,38 +1,45 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import type { FC } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ChevronRight, Leaf, Layers, Sparkles, type IconProps } from '@/components/ui/lucide-icons';
+import { Leaf, Layers, Sparkles, type IconProps } from '@/components/ui/lucide-icons';
 import { ScanAnotherButton } from '@/features/results/components/scan-another-button';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
-import { faintCardShadow } from '@/constants/shadows';
 
-type ExploreCardProps = {
+type QuickActionProps = {
   icon: FC<IconProps>;
   label: string;
-  subtitle: string;
+  gradient: readonly [string, string];
+  borderColor: string;
+  iconColor: string;
   onPress: () => void;
 };
 
-function ExploreCard({ icon: Icon, label, subtitle, onPress }: ExploreCardProps) {
+function QuickActionButton({
+  icon: Icon,
+  label,
+  gradient,
+  borderColor,
+  iconColor,
+  onPress,
+}: QuickActionProps) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.card, faintCardShadow(), pressed && styles.pressed]}
+      style={({ pressed }) => [styles.actionItem, pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}>
-      <View style={styles.iconWrap}>
-        <Icon size={16} color={BrandColors.primary} strokeWidth={2.25} />
-      </View>
-      <View style={styles.cardText}>
-        <Text style={styles.cardLabel} numberOfLines={2}>
-          {label}
-        </Text>
-        <Text style={styles.cardSubtitle} numberOfLines={2}>
-          {subtitle}
-        </Text>
-      </View>
-      <ChevronRight size={14} color={BrandColors.textMuted} strokeWidth={2.25} />
+      <LinearGradient
+        colors={gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.iconCircle, { borderColor }]}>
+        <Icon size={20} color={iconColor} strokeWidth={2.15} />
+      </LinearGradient>
+      <Text style={styles.actionLabel} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -43,6 +50,7 @@ type ResultsExploreActionsProps = {
   onPersonalizedInsights: () => void;
   onScanAgain: () => void;
   showFiberDetails?: boolean;
+  showScanButton?: boolean;
 };
 
 export function ResultsExploreActions({
@@ -51,92 +59,80 @@ export function ResultsExploreActions({
   onPersonalizedInsights,
   onScanAgain,
   showFiberDetails = true,
+  showScanButton = true,
 }: ResultsExploreActionsProps) {
+  if (!showFiberDetails && !showScanButton) {
+    return null;
+  }
+
   return (
     <View style={styles.section}>
       {showFiberDetails ? (
-        <>
-          <Text style={styles.sectionLabel}>EXPLORE FABRIC</Text>
-
-          <View style={styles.cardRow}>
-            <ExploreCard
-              icon={Layers}
-              label="Profile"
-              subtitle="Traits & care"
-              onPress={onProfile}
-            />
-            <ExploreCard
-              icon={Leaf}
-              label="Eco tips"
-              subtitle="Microplastics, reuse & alternatives"
-              onPress={onEcoTips}
-            />
-            <ExploreCard
-              icon={Sparkles}
-              label="Insights"
-              subtitle="Fit & allergies"
-              onPress={onPersonalizedInsights}
-            />
-          </View>
-        </>
+        <View style={styles.actionRow}>
+          <QuickActionButton
+            icon={Layers}
+            label="Profile"
+            gradient={['#E2F3F5', '#F4FAFB']}
+            borderColor="#C9E5EA"
+            iconColor={BrandColors.primaryDark}
+            onPress={onProfile}
+          />
+          <QuickActionButton
+            icon={Leaf}
+            label="Eco tips"
+            gradient={['#E6F6EE', '#F6FCF9']}
+            borderColor="#CDE8D8"
+            iconColor="#15803D"
+            onPress={onEcoTips}
+          />
+          <QuickActionButton
+            icon={Sparkles}
+            label="Insights"
+            gradient={['#FEF1D7', '#FFFBF2']}
+            borderColor="#F2DDB5"
+            iconColor="#B45309"
+            onPress={onPersonalizedInsights}
+          />
+        </View>
       ) : null}
 
-      <ScanAnotherButton onPress={onScanAgain} />
+      {showScanButton ? <ScanAnotherButton onPress={onScanAgain} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   section: {
-    gap: 12,
-    marginTop: 4,
+    gap: 16,
   },
-  sectionLabel: {
-    fontFamily: Fonts.semiBold,
-    fontSize: 11,
-    letterSpacing: 1,
-    color: BrandColors.textMuted,
-  },
-  cardRow: {
+  actionRow: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: BrandColors.borderLight,
   },
-  card: {
+  actionItem: {
     flex: 1,
-    backgroundColor: BrandColors.white,
-    borderRadius: 14,
-    padding: 10,
-    gap: 8,
-    minHeight: 108,
-    borderWidth: 1,
-    borderColor: BrandColors.border,
+    alignItems: 'center',
+    gap: 7,
   },
-  iconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+  iconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: BrandColors.lavenderCard,
-    flexShrink: 0,
   },
-  cardText: {
-    flex: 1,
-    gap: 2,
-  },
-  cardLabel: {
+  actionLabel: {
     fontFamily: Fonts.semiBold,
-    fontSize: 12,
-    lineHeight: 16,
-    color: BrandColors.primaryDark,
-  },
-  cardSubtitle: {
-    fontFamily: Fonts.regular,
-    fontSize: 10,
-    lineHeight: 14,
-    color: BrandColors.textMuted,
+    fontSize: 12.5,
+    color: BrandColors.text,
   },
   pressed: {
-    opacity: 0.88,
+    opacity: 0.72,
   },
 });

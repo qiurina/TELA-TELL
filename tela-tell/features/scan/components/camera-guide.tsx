@@ -69,6 +69,7 @@ export type LiveCapture = {
   method: LiveCaptureMethod;
   measurements?: SnapshotMeasurement[];
   displayUri?: string;
+  zoomFactor?: number;
 };
 
 export type CameraGuideHandle = {
@@ -92,8 +93,8 @@ type CameraGuideProps = {
   onShowGuide: () => void;
   contentTopInset?: number;
   bottomReserve?: number;
+  zoomBadgeBottom?: number;
   showGuideOnPreview?: boolean;
-  lensRequiredHint?: boolean;
   onBack?: () => void;
 };
 
@@ -143,14 +144,15 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
     onShowGuide,
     contentTopInset = 12,
     bottomReserve = 140,
+    zoomBadgeBottom = 154,
     showGuideOnPreview = false,
-    lensRequiredHint = false,
     onBack,
   },
   ref,
 ) {
   const isFocused = useIsFocused();
   const cameraRef = useRef<CameraRef>(null);
+  const previewStreamingRef = useRef(false);
   const viewSizeRef = useRef<Size>({ width: 0, height: 0 });
   const guideRef = useRef<ViewRect | null>(null);
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
@@ -178,6 +180,8 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
   const [sessionStarted, setSessionStarted] = useState(false);
   const zoomShared = useSharedValue(0);
   const baseZoom = useSharedValue(0);
+  const zoomFactorRef = useRef(1);
+  const [displayZoom, setDisplayZoom] = useState(1);
   const lastAnalysisAt = useSharedValue(0);
   const [readiness, setReadiness] = useState<LiveReadiness>('unknown');
   const consecutiveReadinessRef = useRef<{ state: LiveReadiness; count: number }>({
@@ -251,6 +255,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
       console.warn('[live-camera] benign cancellation (newer value superseded it):', error.message);
       return;
     }
+    previewStreamingRef.current = false;
     console.error(error);
   }, []);
   const hasPreview = Boolean(previewUri);
@@ -271,10 +276,20 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
     }
   }, [isFocused, hasPermission, canRequestPermission, requestPermission]);
 
+  const updateZoomDisplay = useCallback((actualZoom: number) => {
+    const safeZoom = Number.isFinite(actualZoom) && actualZoom >= 1 ? actualZoom : 1;
+    zoomFactorRef.current = Math.round(safeZoom * 100) / 100;
+    const rounded = Math.round(safeZoom * 10) / 10;
+    setDisplayZoom((prev) => (prev === rounded ? prev : rounded));
+  }, []);
+
   useEffect(() => {
     if (!canUseLiveCamera) {
+      previewStreamingRef.current = false;
       setFillLightOn(false);
       zoomShared.value = 0;
+      zoomFactorRef.current = 1;
+      setDisplayZoom(1);
       setSessionStarted(false);
       consecutiveReadinessRef.current = { state: 'unknown', count: 0 };
       setReadiness('unknown');
@@ -289,6 +304,8 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
     .onUpdate((event) => {
       const next = Math.min(1, Math.max(0, baseZoom.value + (event.scale - 1) * 0.6));
       zoomShared.value = next;
+      const actualZoom = neutralZoom + next * (maxZoom - neutralZoom);
+      runOnJS(updateZoomDisplay)(actualZoom);
     });
 
   guideRef.current = guide;
@@ -306,7 +323,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
   useImperativeHandle(
     ref,
     () => ({
-      hasLiveCamera: () => canUseLiveCamera && cameraRef.current != null,
+      hasLiveCamera: () => canUseLiveCamera,
       getGuideLayout: () => {
         const currentGuide = guideRef.current;
         const currentView = viewSizeRef.current;
@@ -324,8 +341,8 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
       },
       captureAndCrop: async () => {
         const camera = cameraRef.current;
-        if (!camera) {
-          return null;
+        if (!canUseLiveCamera || !camera || !previewStreamingRef.current) {
+          throw new Error('The live camera preview is not streaming.');
         }
 
         setIsCapturing(true);
@@ -351,9 +368,8 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
                     displayUri: null,
                     error: 'The scan guide is not ready yet.',
                   };
-            if (burst.shots.length === 0) {
-              console.warn('[TELA-TELL] preview snapshot failed:', burst.error);
-              throw new Error("Couldn't capture the fabric. Please hold steady and try again.");
+            if (burst.shots.length !== BURST_SHOT_COUNT) {
+              throw new Error(burst.error ?? 'The camera returned an incomplete snapshot burst.');
             }
             const measured =
               burst.measurements && burst.measurements.length === burst.shots.length
@@ -364,6 +380,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
               method: 'snapshot',
               measurements: measured,
               displayUri: burst.displayUri ?? undefined,
+              zoomFactor: zoomFactorRef.current,
             };
           }
 
@@ -403,7 +420,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
           }
 
           return captured.length > 0
-            ? { uris: captured, method: 'photo', displayUri }
+            ? { uris: captured, method: 'photo', displayUri, zoomFactor: zoomFactorRef.current }
             : null;
         } finally {
           setIsCapturing(false);
@@ -423,17 +440,14 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
         : 'Hold still…'
       : isProcessing
         ? 'Checking photo…'
-        : lensRequiredHint
-          ? 'Turn on 200× Lens before capturing'
-          : hasPreview
-            ? 'Photo ready'
-            : readiness === 'adjust'
-              ? 'Adjust framing'
-              : readiness === 'good'
-                ? 'Hold steady · Keep surface in frame'
-                : 'Position fabric inside the frame';
+        : hasPreview
+          ? 'Photo ready'
+          : readiness === 'adjust'
+            ? 'Adjust framing & hold steady'
+            : readiness === 'good'
+              ? 'Hold steady · Keep surface in frame'
+              : 'Position fabric inside the frame';
   const showsAdjustHint = !hasPreview && readiness === 'adjust' && !isBusy;
-  const showsLensHint = !hasPreview && lensRequiredHint && !isBusy;
 
   return (
     <View style={styles.viewfinder} onLayout={handleViewLayout}>
@@ -458,6 +472,8 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
             isActive={canUseLiveCamera}
             outputs={cameraOutputs}
             onStarted={() => setSessionStarted(true)}
+            onPreviewStarted={() => { previewStreamingRef.current = true; }}
+            onPreviewStopped={() => { previewStreamingRef.current = false; }}
             onError={handleCameraError}
             torchMode={sessionStarted ? (fillLightOn ? 'on' : 'off') : undefined}
             zoom={sessionStarted ? deviceZoom : undefined}
@@ -492,8 +508,8 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
           <ScanLine size={48} color="rgba(255,255,255,0.85)" strokeWidth={1.75} />
           <Text style={styles.placeholderTitle}>Camera unavailable</Text>
           <Text style={styles.placeholderText}>
-            The back camera could not be reached — it may be in use by another app, or
-            unsupported on this device. You can still upload a photo from your gallery.
+            Could not reach the back camera. It may be in use by another app or unsupported on this
+            device. You can still upload a photo from your gallery.
           </Text>
         </View>
       ) : (
@@ -501,8 +517,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
           <ScanLine size={48} color="rgba(255,255,255,0.85)" strokeWidth={1.75} />
           <Text style={styles.placeholderTitle}>Attach the 200× lens, then scan the fabric</Text>
           <Text style={styles.placeholderText}>
-            The verified material check requires the TELA-TELL 200× clip-on lens. Align it
-            over the camera so individual threads are visible.
+            Align the TELA-TELL 200× clip-on lens over the camera so individual threads are visible.
           </Text>
         </View>
       )}
@@ -626,7 +641,7 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
             style={[
               styles.instructionBar,
               isBusy && styles.instructionBarActive,
-              (showsAdjustHint || showsLensHint) && styles.instructionBarHint,
+              showsAdjustHint && styles.instructionBarHint,
             ]}>
             <Text style={styles.instruction} numberOfLines={1}>
               {instructionText}
@@ -638,6 +653,18 @@ export const CameraGuide = forwardRef<CameraGuideHandle, CameraGuideProps>(funct
                 ))}
               </View>
             ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      {!hasPreview && displayZoom >= 1.05 ? (
+        <View
+          style={[styles.zoomBadgeWrap, { bottom: zoomBadgeBottom }]}
+          pointerEvents="none"
+          accessibilityLabel={`Zoom ${displayZoom.toFixed(1)}x`}
+          testID="zoom-indicator-badge">
+          <View style={styles.zoomBadge}>
+            <Text style={styles.zoomBadgeText}>{`${displayZoom.toFixed(1)}×`}</Text>
           </View>
         </View>
       ) : null}
@@ -851,6 +878,27 @@ const styles = StyleSheet.create({
     color: BrandColors.white,
     textAlign: 'center',
     lineHeight: 15,
+  },
+  zoomBadgeWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    zIndex: 5,
+    alignItems: 'center',
+  },
+  zoomBadge: {
+    backgroundColor: 'rgba(0,0,0,0.52)',
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  zoomBadgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12,
+    color: BrandColors.white,
+    letterSpacing: 0.2,
   },
   shotDots: {
     flexDirection: 'row',

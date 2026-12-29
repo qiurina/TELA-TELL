@@ -35,12 +35,24 @@ export function getFiberBadge(
   dominantFabric: string,
   compositions: CompositionInput[] | null | undefined,
   isUnsure: boolean,
+  options?: { syntheticOverrideLabel?: string | null },
 ): FiberBadge | null {
   if (isUnsure) {
     return null;
   }
 
   const top = resolveFabricAlias(dominantFabric);
+  if (top && options?.syntheticOverrideLabel) {
+    return {
+      kind: 'likely',
+      label: `Top prediction: ${options.syntheticOverrideLabel} (synthetic)`,
+      fibers: [top],
+      tone: 'caution',
+      infoTitle: 'Top fiber prediction',
+      infoMessage: `The model's top prediction is ${options.syntheticOverrideLabel}, a synthetic material. ${INFO_CLOSING}`,
+    };
+  }
+
   if (top && getFabricCategory(top) === 'Synthetic') {
     return {
       kind: 'likely',

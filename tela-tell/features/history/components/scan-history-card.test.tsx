@@ -89,3 +89,22 @@ it('uses neutral prediction wording for a low-confidence history result', async 
   expect(copy).not.toContain('Possibly');
   expect(copy).not.toContain('Unsure');
 });
+
+it('shows "Differs from label" instead of "Label Mismatch" for a reliable label difference', async () => {
+  await act(async () => {
+    renderer = create(
+      <ScanHistoryCard
+        scan={{ ...baseScan, labelStatus: 'mismatch', mislabeling: true }}
+        onPress={jest.fn()}
+      />,
+    );
+  });
+
+  const copy = renderer!.root
+    .findAllByType(Text)
+    .flatMap((node) => node.props.children)
+    .join(' ');
+
+  expect(copy).toContain('Differs from label');
+  expect(copy).not.toContain('Label Mismatch');
+});

@@ -12,7 +12,7 @@ export const STATUS_COLORS: Record<
   neutral: {
     accent: BrandColors.textMuted,
     border: BrandColors.border,
-    tint: BrandColors.lavenderCard,
-    pill: BrandColors.lavenderCard,
+    tint: BrandColors.inputBackground,
+    pill: BrandColors.inputBackground,
   },
 };

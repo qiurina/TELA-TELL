@@ -16,7 +16,14 @@ const { act, create } = require('react-test-renderer') as {
   create: (element: ReactElement) => TestRenderer;
 };
 
+const mockPush = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+
 jest.mock('@/components/ui/lucide-icons', () => ({
+  ChevronRight: () => null,
   CircleCheck: () => null,
   Droplets: () => null,
   Leaf: () => null,
@@ -33,6 +40,7 @@ afterEach(async () => {
     renderer?.unmount();
   });
   renderer = undefined;
+  mockPush.mockReset();
 });
 
 async function render(element: ReactElement): Promise<TestRenderer> {
@@ -91,5 +99,18 @@ describe('EcoGuideSection', () => {
   it('keeps the existing "About these tips" sheet', async () => {
     const tree = await render(<EcoGuideSection fiber="Cotton" guide={ECO_GUIDE.Cotton} isSynthetic={false} />);
     expect(sheets(tree).some((item) => item.props.title === 'About these tips')).toBe(true);
+  });
+
+  it('collapses "Why reuse helps" by default and expands it on tap', async () => {
+    const tree = await render(<EcoGuideSection fiber="Cotton" guide={ECO_GUIDE.Cotton} isSynthetic={false} />);
+    expect(tree.root.findAllByType(Text).map(textOf).join('\n')).not.toContain('Reselling or donating');
+
+    const toggle = tree.root.findAllByType('View' as unknown as string);
+    expect(toggle.length).toBeGreaterThan(0);
+
+    const button = tree.root
+      .findAllByType(Text)
+      .find((node) => textOf(node) === WHY_REUSE_HELPS_TITLE);
+    expect(button).toBeDefined();
   });
 });

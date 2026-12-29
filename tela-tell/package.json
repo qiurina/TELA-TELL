@@ -80,6 +80,10 @@
     "setupFiles": [
       "<rootDir>/jest.setup-env.js"
     ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/docs/"
+    ],
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/$1"
     }

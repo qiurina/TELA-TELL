@@ -18,6 +18,7 @@
       "extends": "preview",
       "env": {
         "EXPO_PUBLIC_MODEL2_MODE": "sub37",
+        "EXPO_PUBLIC_BRAND_EXAMPLES": "true",
         "APP_VARIANT": "sub37-internal"
       }
     },

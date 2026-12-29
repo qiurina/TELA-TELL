@@ -85,6 +85,27 @@ describe('checkCapture', () => {
     expect((await checkCapture(['blown'])).lighting.warnings).toEqual(['bright_areas']);
   });
 
+  it('measures a black crop as both very dark and below the detail cutoff', async () => {
+    mockPhotos.set('black', makeJpeg(96, () => [0, 0, 0]));
+    const result = await checkCapture(['black']);
+    expect(result.verdict).toMatchObject({ measured: true, blurry: true, sharpest: 0 });
+    expect(result.lighting.warnings).toEqual(['very_dark']);
+  });
+
+  it('can measure sharply defined low-contrast edges below the detail cutoff in good light', async () => {
+    mockPhotos.set('high-contrast', makeJpeg(96, texture));
+    mockPhotos.set('low-contrast', makeJpeg(96, (x, y) => {
+      const [gray] = texture(x, y);
+      const value = 120 + Math.round(gray / 48);
+      return [value, value, value];
+    }));
+
+    expect((await checkCapture(['high-contrast'])).verdict.blurry).toBe(false);
+    const result = await checkCapture(['low-contrast']);
+    expect(result.verdict).toMatchObject({ measured: true, blurry: true });
+    expect(result.lighting.warnings).toEqual([]);
+  });
+
   it('never fails a capture because a photo cannot be read: that photo has no readings and nothing blocks', async () => {
     mockPhotos.set('ok', makeJpeg(96, texture));
     mockPhotos.set('empty', null);

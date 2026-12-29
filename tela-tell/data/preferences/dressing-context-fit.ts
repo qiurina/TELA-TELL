@@ -149,7 +149,7 @@ export function getDressingContextFits(
         context,
         label,
         status,
-        summary: `The predictions include ${best.fabric} and ${avoid.share.fabric}. This item may work for some uses, but check the label; it can be trickier here.`,
+        summary: `The predictions include ${best.fabric} and ${avoid.share.fabric}. This item may work for some uses, but check the label since it can be trickier here.`,
         alternatives: guide.bestChoices.slice(0, 3),
       };
     }
@@ -158,7 +158,7 @@ export function getDressingContextFits(
       context,
       label,
       status: 'okay' as const,
-      summary: `${topName} can work here; other fibers may feel better.`,
+      summary: `${topName} can work here, though other fibers may feel better.`,
       alternatives: guide.bestChoices.slice(0, 3),
     };
   });

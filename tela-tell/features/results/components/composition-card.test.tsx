@@ -155,4 +155,21 @@ describe('CompositionCard for an unclear or unconfirmed material', () => {
       });
     }
   });
+
+  it('overrides the top row category pill when topCategoryOverride is supplied', async () => {
+    const texts = allText(
+      await render(
+        <CompositionCard
+          compositions={[
+            { material: 'Suede', percentage: 96 },
+            { material: 'Cotton', percentage: 4 },
+          ]}
+          topCategoryOverride="Synthetic"
+        />,
+      ),
+    );
+    expect(texts).toContain('Synthetic');
+    expect(texts).not.toContain('Animal material');
+    expect(texts).toContain('Natural');
+  });
 });

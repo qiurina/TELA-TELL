@@ -23,15 +23,18 @@ type SensitivityCautionSectionProps = {
   compositions: FabricComposition[];
   safety: MaterialSafety;
   syntheticCaution: SyntheticCaution;
+  syntheticMaterialOverride?: boolean;
 };
 
-// Shown instead of the usual health advisory when the material is unclear or not confirmed.
-// Renders nothing if the person has no sensitivity list.
+// Shown instead of the usual health advisory when the material is unclear or not confirmed,
+// or alongside a synthetic override when the user's sensitivity list includes synthetic fibers.
+// Renders nothing if the person has no relevant sensitivity.
 export function SensitivityCautionSection({
   dominantFabric,
   compositions,
   safety,
   syntheticCaution,
+  syntheticMaterialOverride = false,
 }: SensitivityCautionSectionProps) {
   const preferences = useSyncExternalStore(
     subscribeUserPreferences,
@@ -45,6 +48,7 @@ export function SensitivityCautionSection({
     compositions,
     safety,
     syntheticCaution,
+    syntheticMaterialOverride,
   });
   if (!caution) {
     return null;

@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter, type Href } from 'expo-router';
 import type { FC, ReactNode } from 'react';
 import { useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +10,7 @@ import {
   CircleX,
   Heart,
   Info,
+  Sparkles,
   type IconProps,
 } from '@/components/ui/lucide-icons';
 import { Calendar } from 'lucide-react-native';
@@ -25,6 +27,8 @@ import {
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
 import { faintCardShadow } from '@/constants/shadows';
+import { STATUS_COLORS } from '@/constants/status-colors';
+import { SUPPORTED_FABRICS, type SupportedFabric } from '@/data/fabrics/fabrics';
 import { getAllergyAlert } from '@/data/fabrics/fabric-allergies';
 import {
   getDressingContextFits,
@@ -47,9 +51,9 @@ const STATUS_STYLES: Record<
   DressingContextFitStatus,
   { label: string; text: string; background: string }
 > = {
-  great: { label: 'Great', text: '#1E7B34', background: '#E4F6E1' },
-  okay: { label: 'Okay', text: '#0C6E9E', background: '#DCEFFB' },
-  poor: { label: 'Less ideal', text: '#A15B12', background: '#FBEAD2' },
+  great: { label: 'Great', text: STATUS_COLORS.good.accent, background: STATUS_COLORS.good.pill },
+  okay: { label: 'Okay', text: BrandColors.primaryDark, background: BrandColors.inputBackground },
+  poor: { label: 'Less ideal', text: STATUS_COLORS.caution.accent, background: STATUS_COLORS.caution.pill },
 };
 
 const STATUS_ICON: Record<DressingContextFitStatus, { icon: FC<IconProps> }> = {
@@ -58,8 +62,23 @@ const STATUS_ICON: Record<DressingContextFitStatus, { icon: FC<IconProps> }> = {
   poor: { icon: CircleX },
 };
 
-const WEATHER_TINT = { background: '#DCEFFB', icon: '#0C6E9E' };
-const OCCASION_TINT = { background: '#F3E6FB', icon: '#7A2FB0' };
+const TOP_GREAT_PATTERN = /, the top-predicted fiber, is a strong match\.$/;
+const TOP_POOR_PREFIX_PATTERN = /^.+?, the top-predicted fiber, is less ideal here\.\s*/;
+
+function formatFitSummary(fit: DressingContextFit): string | null {
+  if (fit.status === 'great' && TOP_GREAT_PATTERN.test(fit.summary)) {
+    return null;
+  }
+  if (fit.status === 'poor' && TOP_POOR_PREFIX_PATTERN.test(fit.summary)) {
+    return fit.summary.replace(TOP_POOR_PREFIX_PATTERN, '').trim();
+  }
+  return fit.summary;
+}
+
+function resolveSupportedFabricName(name: string): SupportedFabric | null {
+  const needle = name.trim().toLowerCase();
+  return SUPPORTED_FABRICS.find((item) => item.toLowerCase() === needle) ?? null;
+}
 
 function SectionBlock({
   title,
@@ -101,7 +120,7 @@ function SetupChecklist({ items }: { items: InsightsSetupItem[] }) {
             accessibilityRole="button"
             accessibilityLabel={`Set up ${item.label}`}>
             <Text style={styles.setupChipText}>{item.label}</Text>
-            <ChevronRight size={12} color={BrandColors.primary} strokeWidth={2.5} />
+            <ChevronRight size={12} color={BrandColors.primaryDark} strokeWidth={2.5} />
           </Pressable>
         ))}
       </View>
@@ -112,28 +131,33 @@ function SetupChecklist({ items }: { items: InsightsSetupItem[] }) {
 function ContextFitRow({
   fit,
   isLast,
-  tint,
+  groupKey,
 }: {
   fit: DressingContextFit;
   isLast: boolean;
-  tint: { background: string; icon: string };
+  groupKey: 'weather' | 'occasion';
 }) {
+  const router = useRouter();
   const Icon = DRESSING_CONTEXT_ICONS[fit.context] ?? Calendar;
   const statusCfg = STATUS_STYLES[fit.status];
   const StatusIcon = STATUS_ICON[fit.status].icon;
+  const summary = formatFitSummary(fit);
   const showAlternatives = fit.status !== 'great' && fit.alternatives.length > 0;
-  const altLine = showAlternatives
-    ? fit.alternatives
-        .slice(0, 3)
-        .map((alt) => alt.fabric)
-        .join(' · ')
-    : null;
+  const alternatives = showAlternatives ? fit.alternatives.slice(0, 3) : [];
   const altReason = showAlternatives ? fit.alternatives[0]?.reason : null;
+  const isCompactRow = !summary && alternatives.length === 0;
+  const iconBg = groupKey === 'weather' ? '#FEF3C7' : '#F3E8FF';
+  const iconColor = groupKey === 'weather' ? '#D97706' : '#7C3AED';
 
   return (
-    <View style={[styles.fitRow, !isLast && styles.fitRowBorder]}>
-      <View style={[styles.fitIconWrap, { backgroundColor: tint.background }]}>
-        <Icon size={15} color={tint.icon} strokeWidth={2.25} />
+    <View
+      style={[
+        styles.fitRow,
+        isCompactRow && styles.fitRowCompact,
+        !isLast && styles.fitRowBorder,
+      ]}>
+      <View style={[styles.fitIconWrap, { backgroundColor: iconBg }]}>
+        <Icon size={15} color={iconColor} strokeWidth={2.15} />
       </View>
 
       <View style={styles.fitBody}>
@@ -147,13 +171,36 @@ function ContextFitRow({
           </View>
         </View>
 
-        <Text style={styles.fitSummary}>{fit.summary}</Text>
+        {summary ? <Text style={styles.fitSummary}>{summary}</Text> : null}
 
-        {altLine ? (
-          <Text style={styles.fitAltLine}>
-            Better: <Text style={styles.fitAltValue}>{altLine}</Text>
-            {altReason ? `. ${altReason}` : ''}
-          </Text>
+        {alternatives.length > 0 ? (
+          <View style={styles.altBlock}>
+            <Text style={styles.altHeading}>Try instead</Text>
+            <View style={styles.altChips}>
+              {alternatives.map((alt) => {
+                const target = resolveSupportedFabricName(alt.fabric);
+                if (target) {
+                  return (
+                    <Pressable
+                      key={alt.fabric}
+                      style={({ pressed }) => [styles.altChip, pressed && styles.pressed]}
+                      onPress={() => router.push(`/(tabs)/fabrics/${target.toLowerCase()}` as Href)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${target} fiber profile`}>
+                      <Text style={styles.altChipText}>{alt.fabric}</Text>
+                      <ChevronRight size={11} color={BrandColors.textMuted} strokeWidth={2.4} />
+                    </Pressable>
+                  );
+                }
+                return (
+                  <View key={alt.fabric} style={styles.altChip}>
+                    <Text style={styles.altChipText}>{alt.fabric}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            {altReason ? <Text style={styles.altReason}>{altReason}</Text> : null}
+          </View>
         ) : null}
       </View>
     </View>
@@ -165,9 +212,9 @@ function ContextFitGroups({ fits }: { fits: DressingContextFit[] }) {
   const weatherFits = fits.filter((fit) => weatherIds.has(fit.context));
   const occasionFits = fits.filter((fit) => !weatherIds.has(fit.context));
 
-  const groups = [
-    { key: 'weather', title: 'Weather', items: weatherFits, tint: WEATHER_TINT },
-    { key: 'occasion', title: 'Occasion', items: occasionFits, tint: OCCASION_TINT },
+  const groups: { key: 'weather' | 'occasion'; title: string; items: DressingContextFit[] }[] = [
+    { key: 'weather' as const, title: 'Weather', items: weatherFits },
+    { key: 'occasion' as const, title: 'Occasion', items: occasionFits },
   ].filter((group) => group.items.length > 0);
 
   return (
@@ -180,13 +227,66 @@ function ContextFitGroups({ fits }: { fits: DressingContextFit[] }) {
               <ContextFitRow
                 key={fit.context}
                 fit={fit}
+                groupKey={group.key}
                 isLast={index === group.items.length - 1}
-                tint={group.tint}
               />
             ))}
           </View>
         </View>
       ))}
+    </View>
+  );
+}
+
+function ProfileSummaryStrip({ match }: { match: PreferenceMatchResult }) {
+  const hasMatch = match.matched.length > 0;
+  const prefSub = hasMatch
+    ? match.matched.map((item) => item.fabric).join(', ')
+    : match.unmatchedPreferred.slice(0, 2).join(', ');
+
+  return (
+    <View style={styles.summaryRow}>
+      <LinearGradient
+        colors={['#E8F6EE', '#F9FDFA']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.summaryTile, styles.summaryTileGood, faintCardShadow()]}>
+        <View style={[styles.summaryIcon, { backgroundColor: '#DCF2E4' }]}>
+          <CircleCheck size={15} color={STATUS_COLORS.good.accent} strokeWidth={2.25} />
+        </View>
+        <Text style={styles.summaryKicker}>SENSITIVITIES</Text>
+        <Text style={styles.summaryValue}>No match</Text>
+        <Text style={styles.summarySub} numberOfLines={2}>
+          Not on your list
+        </Text>
+      </LinearGradient>
+
+      <LinearGradient
+        colors={hasMatch ? ['#E8F6EE', '#F9FDFA'] : ['#F5F8FA', '#FFFFFF']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[
+          styles.summaryTile,
+          hasMatch ? styles.summaryTileGood : null,
+          faintCardShadow(),
+        ]}>
+        <View
+          style={[
+            styles.summaryIcon,
+            { backgroundColor: hasMatch ? '#DCF2E4' : '#FDF2F8' },
+          ]}>
+          {hasMatch ? (
+            <CircleCheck size={15} color={STATUS_COLORS.good.accent} strokeWidth={2.25} />
+          ) : (
+            <Heart size={15} color="#DB2777" strokeWidth={2.15} />
+          )}
+        </View>
+        <Text style={styles.summaryKicker}>FAVORITES</Text>
+        <Text style={styles.summaryValue}>{hasMatch ? 'In your list' : 'Not in list'}</Text>
+        <Text style={styles.summarySub} numberOfLines={2}>
+          {hasMatch ? prefSub : `Usually ${prefSub}`}
+        </Text>
+      </LinearGradient>
     </View>
   );
 }
@@ -200,17 +300,16 @@ function PreferenceMatchRow({ match }: { match: PreferenceMatchResult }) {
     .join(' · ');
 
   return (
-    <View
-      style={[
-        styles.preferenceCard,
-        faintCardShadow(),
-        hasMatch && styles.preferenceCardMatched,
-      ]}>
-      <View style={[styles.preferenceIconWrap, hasMatch && styles.preferenceIconWrapMatched]}>
+    <View style={[styles.preferenceCard, faintCardShadow()]}>
+      <View
+        style={[
+          styles.preferenceIconWrap,
+          hasMatch && styles.preferenceIconWrapMatched,
+        ]}>
         {hasMatch ? (
-          <CircleCheck size={16} color="#15803D" strokeWidth={2.25} />
+          <CircleCheck size={16} color={STATUS_COLORS.good.accent} strokeWidth={2.25} />
         ) : (
-          <Heart size={16} color="#E11D48" strokeWidth={2.25} />
+          <Heart size={16} color={BrandColors.textMuted} strokeWidth={2.15} />
         )}
       </View>
       <View style={styles.preferenceBody}>
@@ -260,22 +359,40 @@ export function PersonalizedInsightsContent({
   const showSensitivities = hasSensitivities && Boolean(allergyAlert);
   const showFit = hasDressingContexts && dressingFits.length > 0;
   const showPreference = preferenceMatch.hasPreferredList;
+  const useCompactProfileStrip =
+    showSensitivities && showPreference && !allergyAlert?.conflictDetected;
+  const cleanFabricName = dominantFabric.replace(/\s*dominant\s*/i, '').trim();
 
   return (
     <View style={styles.container}>
+      {cleanFabricName ? (
+        <View style={styles.contextHeader}>
+          <Sparkles size={14} color={BrandColors.primaryDark} strokeWidth={2.2} />
+          <Text style={styles.contextHeaderText}>Insights for {cleanFabricName}</Text>
+        </View>
+      ) : null}
+
       <SetupChecklist items={setupItems} />
 
-      {showSensitivities ? (
-        <SectionBlock title="SENSITIVITIES">
-          <AllergyAlertCard alert={allergyAlert!} />
+      {useCompactProfileStrip ? (
+        <SectionBlock title="YOUR PROFILE">
+          <ProfileSummaryStrip match={preferenceMatch} />
         </SectionBlock>
-      ) : null}
+      ) : (
+        <>
+          {showSensitivities ? (
+            <SectionBlock title="SENSITIVITIES">
+              <AllergyAlertCard alert={allergyAlert!} />
+            </SectionBlock>
+          ) : null}
 
-      {showPreference ? (
-        <SectionBlock title="PREFERENCE">
-          <PreferenceMatchRow match={preferenceMatch} />
-        </SectionBlock>
-      ) : null}
+          {showPreference ? (
+            <SectionBlock title="FAVORITES">
+              <PreferenceMatchRow match={preferenceMatch} />
+            </SectionBlock>
+          ) : null}
+        </>
+      )}
 
       {showFit ? (
         <SectionBlock title="WEATHER & OCCASION" onInfoPress={() => setFitInfoOpen(true)}>
@@ -295,6 +412,23 @@ export function PersonalizedInsightsContent({
 const styles = StyleSheet.create({
   container: {
     gap: 20,
+  },
+  contextHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#E6F4F7',
+    borderWidth: 1,
+    borderColor: '#C9E5EA',
+  },
+  contextHeaderText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 13,
+    color: BrandColors.primaryDark,
   },
   section: {
     gap: 10,
@@ -322,17 +456,17 @@ const styles = StyleSheet.create({
   setupRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
   setupChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: BrandColors.border,
-    backgroundColor: BrandColors.lavender,
-    paddingHorizontal: 10,
+    backgroundColor: BrandColors.white,
+    paddingHorizontal: 12,
     paddingVertical: 6,
   },
   setupChipText: {
@@ -340,30 +474,74 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: BrandColors.primaryDark,
   },
+  summaryRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  summaryTile: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: BrandColors.borderLight,
+    padding: 14,
+    gap: 4,
+    overflow: 'hidden',
+  },
+  summaryTileGood: {
+    borderColor: '#CDE8D8',
+  },
+  summaryIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  summaryKicker: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    color: BrandColors.textMuted,
+  },
+  summaryValue: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 15,
+    color: BrandColors.text,
+  },
+  summarySub: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: BrandColors.textMuted,
+  },
   fitGroups: {
-    gap: 12,
+    gap: 14,
   },
   fitGroup: {
     gap: 6,
   },
   fitGroupLabel: {
     fontFamily: Fonts.semiBold,
-    fontSize: 11,
-    letterSpacing: 0.6,
+    fontSize: 12,
     color: BrandColors.textMuted,
     paddingHorizontal: 2,
   },
   fitCard: {
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: BrandColors.borderLight,
     backgroundColor: BrandColors.white,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
   },
   fitRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 12,
+    paddingVertical: 14,
+  },
+  fitRowCompact: {
+    alignItems: 'center',
     paddingVertical: 12,
   },
   fitRowBorder: {
@@ -373,15 +551,15 @@ const styles = StyleSheet.create({
   fitIconWrap: {
     width: 32,
     height: 32,
-    borderRadius: 9,
+    borderRadius: 10,
+    backgroundColor: BrandColors.inputBackground,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
     flexShrink: 0,
   },
   fitBody: {
     flex: 1,
-    gap: 4,
+    gap: 6,
     minWidth: 0,
   },
   fitHeaderRow: {
@@ -402,24 +580,50 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: BrandColors.textMuted,
   },
-  fitAltLine: {
-    fontFamily: Fonts.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    color: BrandColors.textMuted,
-    marginTop: 1,
+  altBlock: {
+    gap: 6,
+    paddingTop: 2,
   },
-  fitAltValue: {
+  altHeading: {
     fontFamily: Fonts.semiBold,
-    color: BrandColors.primaryDark,
+    fontSize: 11,
+    letterSpacing: 0.4,
+    color: BrandColors.textMuted,
   },
-  statusBadge: {
+  altChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  altChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: BrandColors.border,
+    backgroundColor: BrandColors.white,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  altChipText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12,
+    color: BrandColors.text,
+  },
+  altReason: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: BrandColors.textMuted,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     flexShrink: 0,
   },
   statusBadgeText: {
@@ -429,29 +633,24 @@ const styles = StyleSheet.create({
   preferenceCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    borderRadius: 14,
+    gap: 12,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: BrandColors.borderLight,
     backgroundColor: BrandColors.white,
-    padding: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: '#E11D48',
-  },
-  preferenceCardMatched: {
-    borderLeftColor: '#16A34A',
+    padding: 14,
   },
   preferenceIconWrap: {
     width: 32,
     height: 32,
-    borderRadius: 9,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FCE4EA',
+    backgroundColor: BrandColors.inputBackground,
     flexShrink: 0,
   },
   preferenceIconWrapMatched: {
-    backgroundColor: '#E3F6EA',
+    backgroundColor: STATUS_COLORS.good.tint,
   },
   preferenceBody: {
     flex: 1,
@@ -470,6 +669,6 @@ const styles = StyleSheet.create({
     color: BrandColors.textMuted,
   },
   pressed: {
-    opacity: 0.88,
+    opacity: 0.78,
   },
 });

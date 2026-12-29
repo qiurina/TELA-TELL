@@ -8,7 +8,7 @@ import { SUPPORTED_FABRICS, type SupportedFabric } from '@/data/fabrics/fabrics'
 // SHA-256 of assets/models/sub37/labels_sub37.json with line endings normalised to LF.
 // It is the data owner's file: do not edit it by hand.
 export const SUB37_LABELS_SHA256 =
-  'f8afc42efa80acc2873711636b61b23907d616cdc130b7e473793a8c648b506f';
+  '68d19cef6e4313f8163732f01d1244467eab4bea6be2bfe5daba8221053ed054';
 
 export const SUB37_SUBCLASS_COUNT = 37;
 

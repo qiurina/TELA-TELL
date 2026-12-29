@@ -23,7 +23,7 @@ type ConfirmDialogProps = {
   title: string;
   message?: string;
   confirmLabel: string;
-  cancelLabel?: string;
+  cancelLabel?: string | null;
   destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -90,17 +90,19 @@ export function ConfirmDialog({
               stackActions && styles.actionsStacked,
               message ? undefined : styles.actionsNoMessage,
             ]}>
-            <Pressable
-              style={({ pressed }) => [
-                styles.cancelButton,
-                stackActions && styles.stackedAction,
-                pressed && styles.pressed,
-              ]}
-              onPress={onCancel}
-              accessibilityRole="button"
-              accessibilityLabel={cancelLabel}>
-              <Text style={styles.cancelText}>{cancelLabel}</Text>
-            </Pressable>
+            {cancelLabel !== null && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  stackActions && styles.stackedAction,
+                  pressed && styles.pressed,
+                ]}
+                onPress={onCancel}
+                accessibilityRole="button"
+                accessibilityLabel={cancelLabel}>
+                <Text style={styles.cancelText}>{cancelLabel}</Text>
+              </Pressable>
+            )}
 
             <Pressable
               style={({ pressed }) => [

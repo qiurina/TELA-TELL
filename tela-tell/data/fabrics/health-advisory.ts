@@ -98,12 +98,12 @@ const FIBER_STATUS: Partial<Record<SupportedFabric, { pillLabel: string; tone: S
   Leather: {
     pillLabel: 'Real or imitation?',
     tone: 'neutral',
-    text: 'Genuine leather is animal hide, not plastic. Imitation leather (PU or PVC) is plastic. This scan cannot confirm whether the material is genuine or imitation; check the label or tag.',
+    text: 'Genuine leather is animal hide, not plastic. Imitation leather (PU or PVC) is plastic. This scan cannot confirm whether the material is genuine or imitation. Check the label or tag.',
   },
   Suede: {
     pillLabel: 'Real or imitation?',
     tone: 'neutral',
-    text: 'Genuine suede is napped leather, not plastic. Synthetic microsuede is plastic. This scan cannot confirm whether the material is genuine or imitation; check the label or tag.',
+    text: 'Genuine suede is napped leather, not plastic. Synthetic microsuede is plastic. This scan cannot confirm whether the material is genuine or imitation. Check the label or tag.',
   },
 };
 
@@ -112,7 +112,7 @@ export function otherSyntheticNote(fibers: readonly SupportedFabric[]): string |
     return null;
   }
   const names = fibers.length === 1 ? fibers[0] : `${fibers.slice(0, -1).join(', ')} and ${fibers[fibers.length - 1]}`;
-  return `${names} also ${fibers.length === 1 ? 'appears' : 'appear'} among the predictions. The scan cannot confirm a blend; check the label for actual fiber content.`;
+  return `${names} also ${fibers.length === 1 ? 'appears' : 'appear'} among the predictions. The scan cannot confirm a blend. Check the label for actual fiber content.`;
 }
 
 export function isSyntheticFiber(fiber: SupportedFabric): boolean {

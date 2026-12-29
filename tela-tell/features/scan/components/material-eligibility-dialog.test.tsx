@@ -7,6 +7,7 @@ import type { MaterialEligibilityResult } from '@/features/scan/lib/ml/model1/ty
 type TestInstance = {
   props: {
     accessibilityLabel?: string;
+    accessibilityRole?: string;
     children?: unknown;
     onPress?: () => void;
     onRequestClose?: () => void;
@@ -40,37 +41,44 @@ afterEach(async () => {
   renderer = undefined;
 });
 
-async function mount(route: MaterialEligibilityResult['route'], onContinue = jest.fn()) {
+async function mount(route: MaterialEligibilityResult['route'], onRescan = jest.fn()) {
   await act(async () => {
     renderer = create(
       <MaterialEligibilityDialog
         result={result(route)}
-        onContinue={onContinue}
-        onRescan={jest.fn()}
+        onContinue={jest.fn()}
+        onRescan={onRescan}
         onDismiss={jest.fn()}
       />,
     );
   });
-  return onContinue;
 }
 
-async function mountGallery(route: MaterialEligibilityResult['route']) {
+async function mountGallery(route: MaterialEligibilityResult['route'] | null) {
+  const onRescan = jest.fn();
   await act(async () => {
     renderer = create(
       <MaterialEligibilityDialog
-        result={{ ...result(route), captureCount: 1 }}
+        result={route === null ? null : { ...result(route), captureCount: 1 }}
         onContinue={jest.fn()}
-        onRescan={jest.fn()}
+        onRescan={onRescan}
         onDismiss={jest.fn()}
         experimentalGallery
+        galleryCheckFailed={route === null}
       />,
     );
   });
+  return onRescan;
 }
 
 const controls = (label: string) =>
   renderer!.root.findAll(
     (node) => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function',
+  );
+
+const actionButtons = () =>
+  renderer!.root.findAll(
+    (node) => node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function',
   );
 
 it('keeps Fabric confirmation in the research prototype', async () => {
@@ -79,14 +87,19 @@ it('keeps Fabric confirmation in the research prototype', async () => {
   expect(controls('Continue anyway to fabric identification')).toHaveLength(0);
 });
 
-it('shows a short review message and explicit Continue Anyway action', async () => {
-  const onContinue = await mount('uncertain');
-  const button = controls('Continue anyway to fabric identification');
-  expect(button.length).toBeGreaterThan(0);
+it('shows Rescan as the only action for an inconclusive live scan', async () => {
+  const onRescan = jest.fn();
+  await mount('uncertain', onRescan);
   const copy = renderer!.root.findAllByType(Text).flatMap((node) => node.props.children).join(' ');
-  expect(copy).toContain('The material check could not finish');
-  await act(async () => button[0].props.onPress?.());
-  expect(onContinue).toHaveBeenCalledTimes(1);
+  expect(copy).toContain('Rescan Fabric');
+  expect(copy).toContain('Fill the frame with fabric, hold the phone steady, and try again.');
+  expect(copy).not.toMatch(/Review Scan|Continue Anyway/);
+  const buttons = actionButtons();
+  expect(new Set(buttons.map((button) => button.props.accessibilityLabel))).toEqual(
+    new Set(['Rescan']),
+  );
+  await act(async () => buttons[0].props.onPress?.());
+  expect(onRescan).toHaveBeenCalledTimes(1);
 });
 
 it('keeps Non-fabric blocked with Rescan as the only action', async () => {
@@ -96,26 +109,34 @@ it('keeps Non-fabric blocked with Rescan as the only action', async () => {
   expect(controls('Continue anyway to fabric identification')).toHaveLength(0);
 });
 
-it.each([
-  ['fabric', 'This photo looks like fabric', 'Confirm fabric and continue to identification'],
-  ['non_fabric', "This doesn't look like fabric. Try another photo.", 'Choose another photo'],
-  ['uncertain', "We couldn't confirm whether this is fabric", 'Continue unverified to fabric identification'],
-] as const)('shows clear Gallery guidance and controls for %s', async (route, copy, control) => {
-  await mountGallery(route);
+it('keeps the Identify Fabric confirmation for a Fabric Gallery result', async () => {
+  await mountGallery('fabric');
   const text = renderer!.root.findAllByType(Text).flatMap((node) => node.props.children).join(' ');
-  expect(text).toContain(copy);
-  expect(text).toContain(route === 'non_fabric' ? 'Non-fabric' : route === 'fabric' ? 'Fabric' : 'Uncertain');
-  expect(controls(control).length).toBeGreaterThan(0);
+  expect(text).toContain('Fabric Detected');
+  expect(text).toContain('Identify Fabric');
+  expect(controls('Confirm fabric and continue to identification').length).toBeGreaterThan(0);
 });
 
-it('uses the requested single action for a Gallery Non-fabric result', async () => {
-  await mountGallery('non_fabric');
-  const text = renderer!.root.findAllByType(Text).flatMap((node) => node.props.children).join(' ');
-  expect(text).toContain("This doesn't look like fabric. Try another photo.");
-  expect(text).toContain('Choose Another Photo');
-  expect(text).not.toContain('Experimental');
-  expect(controls('Continue unverified to fabric identification')).toHaveLength(0);
-});
+it.each([
+  ['non_fabric', 'Not a Fabric', "This doesn't look like fabric. Try another photo."],
+  ['uncertain', 'Choose Another Photo', 'Use a close-up that fills the frame with fabric.'],
+  [null, 'Could Not Check Photo', 'Choose another photo and try again.'],
+] as const)(
+  'offers only Choose Another Photo for Gallery result %s',
+  async (route, title, message) => {
+    const onRescan = await mountGallery(route);
+    const text = renderer!.root.findAllByType(Text).flatMap((node) => node.props.children).join(' ');
+    expect(text).toContain(title);
+    expect(text).toContain(message);
+    expect(text).not.toMatch(/Uncertain|Continue Unverified/);
+    const buttons = actionButtons();
+    expect(new Set(buttons.map((button) => button.props.accessibilityLabel))).toEqual(
+      new Set(['Choose another photo']),
+    );
+    await act(async () => buttons[0].props.onPress?.());
+    expect(onRescan).toHaveBeenCalledTimes(1);
+  },
+);
 
 it('dismisses on Android Back without triggering Rescan', async () => {
   const onDismiss = jest.fn();

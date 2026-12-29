@@ -36,12 +36,30 @@ describe('evaluateDeclaredLabel', () => {
     expect(result.weak).toEqual([{ fabric: 'Polyester', percentage: 5 }]);
   });
 
-  it('treats a declared fiber under the 2% trace floor as missing', () => {
+  it('treats a secondary declared fiber under 2% as weak (not a false mismatch) when the top prediction aligns with the label', () => {
     const scan = [
       { material: 'Cotton', percentage: 98 },
       { material: 'Rayon', percentage: 1 },
     ];
-    expect(evaluateDeclaredLabel('Cotton', 'Cotton and Rayon', scan).status).toBe('mismatch');
+    const result = evaluateDeclaredLabel('Cotton', '60% Cotton / 40% Rayon', scan);
+    expect(result.status).toBe('weak');
+    expect(result.missing).toEqual(['Rayon']);
+    expect(result.message).toMatch(/picks one main fabric/i);
+    expect(result.message).not.toMatch(/small share/i);
+    expect(buildMislabeling('Cotton', '60% Cotton / 40% Rayon', scan).detected).toBe(false);
+  });
+
+  it('still flags mismatch when a single declared fiber or every declared fiber differs from the top prediction', () => {
+    const scan = [
+      { material: 'Cotton', percentage: 98 },
+      { material: 'Rayon', percentage: 1 },
+    ];
+    expect(evaluateDeclaredLabel('Cotton', '100% Rayon', scan).status).toBe('mismatch');
+    const polyScan = [{ material: 'Polyester', percentage: 90 }, { material: 'Nylon', percentage: 10 }];
+    const multiDiff = evaluateDeclaredLabel('Polyester', '60% Cotton / 40% Linen', polyScan);
+    expect(multiDiff.status).toBe('mismatch');
+    expect(multiDiff.missing).toEqual(['Cotton', 'Linen']);
+    expect(buildMislabeling('Polyester', '60% Cotton / 40% Linen', polyScan).detected).toBe(true);
   });
 
   it('recognizes common tag names for supported fibers', () => {
@@ -63,11 +81,19 @@ describe('evaluateDeclaredLabel', () => {
     expect(evaluateDeclaredLabel('Cotton', 'asdf 123', cottonScan).status).toBe('unreadable');
   });
 
-  it('does not treat imitation leather as leather', () => {
+  it('does not treat imitation leather as leather, and explains the genuine-vs-imitation visual limit', () => {
     const scan = [{ material: 'Leather', percentage: 85 }];
-    const result = evaluateDeclaredLabel('Leather', 'PU leather', scan);
-    expect(result.status).toBe('unreadable');
-    expect(result.unsupported).toEqual(['pu leather']);
+    const pu = evaluateDeclaredLabel('Leather', 'PU leather', scan);
+    expect(pu.status).toBe('unreadable');
+    expect(pu.unsupported).toEqual(['pu leather']);
+    expect(pu.message).toMatch(/genuine versus imitation/i);
+    expect(pu.message).not.toMatch(/can't recognize/i);
+
+    const leatherette = evaluateDeclaredLabel('Leather', 'Leatherette', scan);
+    expect(leatherette.status).toBe('unreadable');
+    expect(leatherette.unsupported).toEqual(['leatherette']);
+    expect(leatherette.message).toMatch(/genuine versus imitation/i);
+
     expect(evaluateDeclaredLabel('Leather', 'Genuine leather', scan).status).toBe('match');
   });
 
@@ -110,5 +136,15 @@ describe('evaluateDeclaredLabel', () => {
     const result = evaluateDeclaredLabel('Cotton', 'Cotton 80% / Cashmere 20%', cottonScan);
     expect(result.status).toBe('match');
     expect(result.message).toMatch(/cashmere/i);
+  });
+
+  it('returns unsure and blocks mislabeling when hierarchicalDisagreement is true', () => {
+    const split = [
+      { material: 'Cotton', percentage: 80 },
+      { material: 'Rayon', percentage: 20 },
+    ];
+    const check = evaluateDeclaredLabel('Cotton', '100% Silk', split, { hierarchicalDisagreement: true });
+    expect(check.status).toBe('unsure');
+    expect(buildMislabeling('Cotton', '100% Silk', split, { hierarchicalDisagreement: true }).detected).toBe(false);
   });
 });

@@ -144,4 +144,33 @@ describe('describeScanDetails', () => {
       expect(details.technical).toEqual([]);
     }
   });
+
+  it('includes zoomFactor and Model 1 material check details when recorded', () => {
+    const details = describeScanDetails({
+      ...CAPTURE,
+      zoomFactor: 1.65,
+      eligibility: {
+        candidateId: 'gate',
+        modelVersion: 'gate-v1',
+        modelSha256: 'abc',
+        nonFabricMax: 0.1,
+        fabricMin: 0.7,
+        captureCount: 3,
+        captures: [{ capture: 1, score: 0.9, route: 'fabric' }],
+        route: 'fabric',
+        reason: 'model_scores',
+        inferenceMs: 22,
+        totalMs: 30,
+        researchOnly: true,
+        lensConfirmed: false,
+        model1Approved: false,
+        model1Evaluated: true,
+        workflow: 'live_assumed_200x_model1',
+        userConfirmedModel2: true,
+      },
+    });
+    const technical = Object.fromEntries(details.technical.map((row) => [row.label, row.value]));
+    expect(technical.Zoom).toBe('1.6×');
+    expect(technical['Material check']).toBe('fabric (22 ms)');
+  });
 });

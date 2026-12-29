@@ -14,6 +14,7 @@ import {
   type ExportBody,
   type ExportPayload,
 } from '@/features/profile/lib/export-format';
+import { formatScansAsCsv } from '@/features/profile/lib/csv-export';
 import { deleteScanImages, restoreScanImage } from '@/features/scan/lib/scan-image-storage';
 import { resolveScanDate } from '@/features/scan/lib/scan-timestamp';
 import { ImportScansError, type ImportReport } from './import-report';
@@ -88,6 +89,30 @@ export async function exportUserData(): Promise<void> {
   await Sharing.shareAsync(file.uri, {
     mimeType: 'application/json',
     dialogTitle: 'Export TELA-TELL data',
+  });
+}
+
+export async function exportScansCsv(): Promise<void> {
+  const isAvailable = await Sharing.isAvailableAsync();
+  if (!isAvailable) {
+    throw new ExportUnavailableError();
+  }
+
+  const entries = await getAllScansForExport();
+  const csv = formatScansAsCsv(entries);
+  const file = new File(Paths.cache, `tela-tell-scans-${Date.now()}.csv`);
+  file.create({ overwrite: true });
+
+  const handle = file.open();
+  try {
+    handle.writeBytes(encodeUtf8(csv));
+  } finally {
+    handle.close();
+  }
+
+  await Sharing.shareAsync(file.uri, {
+    mimeType: 'text/csv',
+    dialogTitle: 'Export TELA-TELL CSV summary',
   });
 }
 

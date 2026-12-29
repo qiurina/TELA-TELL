@@ -1,27 +1,37 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { NotFoundFallback } from '@/components/ui/not-found-fallback';
 
 
 import { FiberProfileContent } from '@/features/fabrics/components/fiber-profile-content';
 import { FabricReferenceComparison } from '@/features/results/components/fabric-reference-comparison';
+import { ResultAdviceBlocked } from '@/features/results/components/result-advice-blocked';
 import { ResultsScreenHeader } from '@/features/results/components/results-screen-header';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
 import { useScanResult } from '@/features/results/hooks/use-scan-result';
+import { resolveResultAdviceGate } from '@/features/results/lib/result-advice-gate';
 import {
   getFabricReference,
   resolveSupportedFabric,
 } from '@/data/fabrics/fabric-references';
-import { getFiberProfile } from '@/data/fabrics/fiber-profiles';
+import { getFiberProfile, getFiberSlug } from '@/data/fabrics/fiber-profiles';
 import { getScanResultHeadline } from '@/features/results/lib/scan-result-headline';
 
 export default function FabricProfileScreen() {
   const { scanId } = useLocalSearchParams<{ scanId: string | string[] }>();
-  const { result, isLoading } = useScanResult(scanId);
+  const { scanId: resolvedScanId, result, isLoading } = useScanResult(scanId);
   const router = useRouter();
   const [identityHidden, setIdentityHidden] = useState(false);
+
+  const handleBack = () => {
+    if (typeof router.canGoBack === 'function' && !router.canGoBack() && resolvedScanId) {
+      router.replace(`/results/${resolvedScanId}` as Href);
+      return;
+    }
+    router.back();
+  };
 
   if (isLoading) {
     return (
@@ -37,17 +47,35 @@ export default function FabricProfileScreen() {
     );
   }
 
+  const gate = resolveResultAdviceGate(result);
+  if (!gate.allowed || gate.syntheticMaterial) {
+    const blocked = !gate.allowed
+      ? { title: gate.title, message: gate.message }
+      : { title: gate.syntheticMaterial!.label, message: gate.syntheticMaterial!.reason };
+    return (
+      <View style={styles.root}>
+        <ResultsScreenHeader title="Fabric Profile" onBack={handleBack} />
+        <ResultAdviceBlocked
+          scanId={resolvedScanId}
+          title={blocked.title}
+          message={blocked.message}
+        />
+      </View>
+    );
+  }
+
   const compositions = result.compositions ?? [];
   const supportedFabric = resolveSupportedFabric(result.dominantFabric, compositions);
   const fabricReference = getFabricReference(result.dominantFabric, compositions);
   const capturedPhotoUri = result.imageUri ?? null;
   const fiberProfile = supportedFabric ? getFiberProfile(supportedFabric) : null;
   const headline = getScanResultHeadline(result.dominantFabric, compositions);
-  const renderComparison = (onReferencePress?: () => void) => fabricReference ? (
+  const renderComparison = (onReferencePress?: () => void, categoryPill?: ReactNode) => fabricReference ? (
     <FabricReferenceComparison
       scanImageUri={capturedPhotoUri}
       reference={fabricReference}
-      detectedLabel={headline.title}
+      detectedLabel={supportedFabric ?? headline.title}
+      badge={categoryPill}
       confidence={result.confidence}
       compact
       onReferencePress={onReferencePress}
@@ -58,16 +86,18 @@ export default function FabricProfileScreen() {
     <View style={styles.root}>
       <ResultsScreenHeader
         title={identityHidden && supportedFabric ? supportedFabric : 'Fabric Profile'}
-        onBack={() => router.back()}
+        onBack={handleBack}
       />
       {fiberProfile ? (
         <FiberProfileContent
           key={supportedFabric}
           profile={fiberProfile}
           showHero={false}
+          hideIdentityCard={Boolean(fabricReference)}
           predicted
           headerContent={renderComparison}
           onIdentityHiddenChange={setIdentityHidden}
+          onSelectSimilarFabric={(target) => router.push(`/fabrics/${getFiberSlug(target)}` as Href)}
         />
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>

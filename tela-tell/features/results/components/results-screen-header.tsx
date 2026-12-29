@@ -13,6 +13,7 @@ const BOOKMARK_IDLE = BrandColors.primary;
 type ResultsScreenHeaderProps = {
   title: string;
   onBack: () => void;
+  onTitleLongPress?: () => void;
   onToggleFavorite?: () => void;
   onDelete?: () => void;
   isFavorite?: boolean;
@@ -24,6 +25,7 @@ type ResultsScreenHeaderProps = {
 export function ResultsScreenHeader({
   title,
   onBack,
+  onTitleLongPress,
   onToggleFavorite,
   onDelete,
   isFavorite = false,
@@ -45,6 +47,8 @@ export function ResultsScreenHeader({
         <Pressable
           style={styles.backButton}
           onPress={onBack}
+          onLongPress={onTitleLongPress}
+          delayLongPress={450}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Go back">

@@ -25,7 +25,7 @@ export function AppErrorFallback({ error, retry }: ErrorBoundaryProps) {
       <Text style={styles.title}>Something went wrong</Text>
       <Text style={styles.message}>
         The app hit an unexpected error. Your scans and preferences are saved locally and are
-        safe — try again to continue.
+        safe. Try again to continue.
       </Text>
       <Text style={styles.errorDetail} numberOfLines={3}>
         {error.message}

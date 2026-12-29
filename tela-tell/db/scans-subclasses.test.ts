@@ -263,4 +263,23 @@ describe('History is unchanged by subclass data', () => {
     await savePlain('b');
     expect(await getScanStats()).toEqual(withBoth);
   });
+
+  it('marks a saved scan with hierarchicalDisagreement as unsure (close_call) in History even at 80%/20%', async () => {
+    await savePlain('disagree_hist', {
+      dominantFabric: 'Cotton',
+      compositions: [
+        { material: 'Cotton', percentage: 80 },
+        { material: 'Rayon', percentage: 20 },
+      ],
+      confidence: 80,
+      sellerLabel: '100% Polyester',
+      subclasses: { ...SUBCLASSES, hierarchicalDisagreement: true },
+    });
+    const page = await getScansPage();
+    const item = page.items.find((entry) => entry.id === 'disagree_hist');
+    expect(item?.unsure).toBe(true);
+    expect(item?.unsureReason).toBe('close_call');
+    expect(item?.mislabeling).toBe(false);
+    expect(item?.labelStatus).toBe('unsure');
+  });
 });

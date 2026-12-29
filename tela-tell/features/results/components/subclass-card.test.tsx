@@ -31,7 +31,11 @@ const { act, create } = require('react-test-renderer') as {
 };
 
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
-jest.mock('@/components/ui/lucide-icons', () => ({ Info: () => null }));
+jest.mock('@/components/ui/lucide-icons', () => ({
+  Info: () => null,
+  Tag: () => null,
+  TriangleAlert: () => null,
+}));
 jest.mock('@/components/ui/info-sheet', () => ({ InfoSheet: 'InfoSheet' }));
 
 function cardFor(parent: string, items: [string, number][]): SubclassCardModel {
@@ -115,13 +119,37 @@ describe('SubclassCard, ordinary', () => {
     expect(barCount(await render(COTTON))).toBe(3);
   });
 
-  it('describes each score as a share within the fabric for screen readers, not a composition', async () => {
+  it('describes each score as a share within the fabric for legacy scans without jointPercent', async () => {
     const tree = await render(COTTON);
     const labels = tree.root
       .findAll((item) => typeof item.props.accessibilityLabel === 'string')
       .map((item) => item.props.accessibilityLabel);
     expect(labels).toContain('Cotton Denim, 58 percent share within this fabric');
     expect(JSON.stringify(labels)).not.toMatch(/composition of|made of/i);
+  });
+
+  it('displays jointPercent and describes it as a prediction score when saved', async () => {
+    const jointModel = buildSubclassCardModel({
+      enabled: true,
+      approvedModelVersion: 'sub37-test-1',
+      dominantFabric: 'Cotton',
+      subclasses: {
+        taxonomyId: SUB37_TAXONOMY_ID,
+        modelVersion: 'sub37-test-1',
+        parent: 'Cotton',
+        items: [
+          { id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 80, jointPercent: 48 },
+          { id: 'Cotton/Cotton Twill', name: 'Cotton Twill', score: 20, jointPercent: 12 },
+        ],
+      },
+      isUnsure: false,
+    })!;
+    const tree = await render(jointModel);
+    expect(allText(tree)).toEqual(expect.arrayContaining(['Cotton Denim', '48%', 'Cotton Twill', '12%']));
+    const labels = tree.root
+      .findAll((item) => typeof item.props.accessibilityLabel === 'string')
+      .map((item) => item.props.accessibilityLabel);
+    expect(labels).toContain('Cotton Denim, 48 percent prediction score');
   });
 
   it('shows no notice and no flag labels', async () => {
@@ -153,24 +181,19 @@ describe('SubclassCard, a fabric with only one type in our list', () => {
     expect(labels).toContain('Viscose Rayon, the only type in our list for this fabric');
   });
 
-  it('still shows the "Material unclear" label and every safety notice, with no score', async () => {
+  it('shows the Synthetic pill for a single-type synthetic subclass with no score', async () => {
     const leatherette = cardFor('Leather', [['Leather/Leatherette', 100]]);
     const tree = await render(leatherette);
     const texts = allText(tree);
     expect(texts).toContain('Leatherette');
-    expect(texts).toContain(SUBCLASS_CARD_COPY.materialUnclearPill);
-    for (const paragraph of leatherette.notices) {
-      expect(texts).toContain(paragraph);
-    }
-    expect(texts).toContain(SUBCLASS_CARD_COPY.unclearLead);
-    expect(texts).toContain(SUBCLASS_CARD_COPY.hiddenInfo);
+    expect(texts).toContain(SUBCLASS_CARD_COPY.syntheticPill);
     expect(texts.some((text) => text.includes('%'))).toBe(false);
     expect(barCount(tree)).toBe(0);
   });
 });
 
-describe('SubclassCard, material unclear', () => {
-  it('keeps one heading for all results and shows the scores when there is a choice of types', async () => {
+describe('SubclassCard, mixed natural + synthetic subclasses', () => {
+  it('keeps one heading, marks the synthetic row Synthetic, and shows the caution notice', async () => {
     const model = cardFor('Silk', [
       ['Silk/Jacquard Silk', 60],
       ['Silk/Synthetic Silk Velvet', 40],
@@ -180,29 +203,33 @@ describe('SubclassCard, material unclear', () => {
     expect(texts).toContain(SUBCLASS_CARD_COPY.title('Silk'));
     expect(texts.some((text) => text.includes('fiber composition'))).toBe(false);
     expect(texts).toEqual(expect.arrayContaining(['Jacquard Silk', '60%', 'Synthetic Silk Velvet', '40%']));
-    expect(texts.filter((text) => text === SUBCLASS_CARD_COPY.materialUnclearPill)).toHaveLength(1);
-    expect(texts).toContain(SUBCLASS_CARD_COPY.unclearLead);
+    expect(texts.filter((text) => text === SUBCLASS_CARD_COPY.syntheticPill)).toHaveLength(1);
+    expect(texts).toContain(SUBCLASS_CARD_COPY.cautionNoticeTitle);
+    expect(texts).toContain(SUBCLASS_CARD_COPY.hiddenInfo);
     expect(barCount(tree)).toBe(2);
   });
 
-  it('keeps the safety notice visible and adds no general note under it', async () => {
-    const texts = allText(await render(cardFor('Silk', [['Silk/Synthetic Silk Velvet', 100]])));
-    expect(texts.some((text) => text.includes('Possible matches are not confirmed'))).toBe(false);
-    expect(texts).toContain(SUBCLASS_CARD_COPY.hiddenInfo);
+  it('shows a quiet inline look-alike note for Satin Silk without blocking or showing hidden-info banners', async () => {
+    const texts = allText(await render(cardFor('Silk', [['Silk/Satin Silk', 100]])));
+    expect(texts.some((text) => text.includes('Satin is a weave'))).toBe(true);
+    expect(texts).not.toContain(SUBCLASS_CARD_COPY.cautionNoticeTitle);
+    expect(texts).not.toContain(SUBCLASS_CARD_COPY.hiddenInfo);
   });
 });
 
-describe('SubclassCard, not confirmed (middle tier)', () => {
-  it('labels the look-alike row "Not confirmed" and shows the not-confirmed notice', async () => {
+describe('SubclassCard, look-alike weave note', () => {
+  it('shows the quiet look-alike note alongside Satin Silk without blocking results', async () => {
     const model = cardFor('Silk', [
       ['Silk/Satin Silk', 70],
       ['Silk/Jacquard Silk', 30],
     ]);
     const texts = allText(await render(model));
     expect(texts).toContain(SUBCLASS_CARD_COPY.title('Silk'));
-    expect(texts.filter((text) => text === SUBCLASS_CARD_COPY.notConfirmedPill)).toHaveLength(1);
-    expect(texts).toContain(SUBCLASS_CARD_COPY.cautionLead);
-    expect(texts).not.toContain(SUBCLASS_CARD_COPY.unclearLead);
+    expect(texts.some((text) => text.includes('Satin is a weave'))).toBe(true);
+    expect(texts).not.toContain(SUBCLASS_CARD_COPY.notConfirmedPill);
+    expect(texts).not.toContain(SUBCLASS_CARD_COPY.cautionNoticeTitle);
+    expect(texts).not.toContain(SUBCLASS_CARD_COPY.hiddenInfo);
+    expect(texts).not.toContain(SUBCLASS_CARD_COPY.unclearNoticeTitle);
     expect(texts).not.toContain(SUBCLASS_CARD_COPY.materialUnclearPill);
   });
 });

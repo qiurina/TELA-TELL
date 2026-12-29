@@ -49,7 +49,7 @@ describe('Microplastics & Sustainable Choices Guide data', () => {
     expect(polyester).toEqual([
       'Wash less, cold and gently',
       'Use a microfiber filter if available',
-      'Air dry when suitable; avoid unnecessary rubbing',
+      'Air dry when suitable and avoid unnecessary rubbing',
       'Heavily fraying? Prefer textile take-back over making it a cleaning rag',
     ]);
     expect(polyester.filter((step) => /filter/i.test(step))).toHaveLength(1);

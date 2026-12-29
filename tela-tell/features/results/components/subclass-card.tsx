@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { InfoSheet } from '@/components/ui/info-sheet';
+import { Info, Tag, TriangleAlert } from '@/components/ui/lucide-icons';
 import { SectionLabel } from '@/components/ui/section-label';
+import { StatusCard } from '@/components/ui/status-card';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
 import { STATUS_COLORS } from '@/constants/status-colors';
+import { Type } from '@/constants/typography';
 import {
   SUBCLASS_CARD_COPY,
   type SubclassCardModel,
@@ -45,7 +48,9 @@ export function SubclassCard({ model }: { model: SubclassCardModel }) {
             accessibilityLabel={
               row.percent === null
                 ? `${row.name}, the only type in our list for this fabric`
-                : `${row.name}, ${row.percent} percent share within this fabric`
+                : model.usesJointScores
+                  ? `${row.name}, ${row.percent} percent prediction score`
+                  : `${row.name}, ${row.percent} percent share within this fabric`
             }>
             <View style={styles.rowHeader}>
               <View style={styles.nameRow}>
@@ -55,7 +60,9 @@ export function SubclassCard({ model }: { model: SubclassCardModel }) {
                     <Text style={styles.pillText}>
                       {row.flag === 'unclear'
                         ? SUBCLASS_CARD_COPY.materialUnclearPill
-                        : SUBCLASS_CARD_COPY.notConfirmedPill}
+                        : row.flag === 'synthetic'
+                          ? SUBCLASS_CARD_COPY.syntheticPill
+                          : SUBCLASS_CARD_COPY.notConfirmedPill}
                     </Text>
                   </View>
                 ) : null}
@@ -76,13 +83,37 @@ export function SubclassCard({ model }: { model: SubclassCardModel }) {
         ))}
       </View>
 
+      {model.lookAlikeNote && model.notices.length === 0 ? (
+        <View style={styles.lookAlikeNote}>
+          <Info size={15} color={STATUS_COLORS.caution.accent} strokeWidth={2.25} />
+          <Text style={styles.lookAlikeNoteText}>{model.lookAlikeNote}</Text>
+        </View>
+      ) : null}
+
       {model.notices.length > 0 ? (
-        <View style={styles.notice} accessibilityRole="alert">
-          {model.notices.map((text) => (
-            <Text key={text} style={styles.noticeText}>
-              {text}
-            </Text>
-          ))}
+        <View accessibilityRole="alert">
+          <StatusCard
+            icon={model.safety === 'unclear' ? TriangleAlert : Tag}
+            tone="caution"
+            title={
+              model.safety === 'unclear'
+                ? SUBCLASS_CARD_COPY.unclearNoticeTitle
+                : SUBCLASS_CARD_COPY.cautionNoticeTitle
+            }>
+            <View style={styles.noticeBody}>
+              {model.notices.map((text, index) => (
+                <Text
+                  key={text}
+                  style={
+                    index === model.notices.length - 1 && model.notices.length > 1
+                      ? styles.noticeFootnote
+                      : Type.body
+                  }>
+                  {text}
+                </Text>
+              ))}
+            </View>
+          </StatusCard>
         </View>
       ) : null}
     </View>
@@ -91,7 +122,7 @@ export function SubclassCard({ model }: { model: SubclassCardModel }) {
 
 const styles = StyleSheet.create({
   card: {
-    gap: 14,
+    gap: 12,
   },
   heading: {
     gap: 2,
@@ -149,24 +180,40 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 999,
     overflow: 'hidden',
-    backgroundColor: BrandColors.lavenderCard,
+    backgroundColor: BrandColors.inputBackground,
   },
   fill: {
     height: '100%',
     borderRadius: 999,
   },
-  notice: {
+  lookAlikeNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: STATUS_COLORS.caution.tint,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: STATUS_COLORS.caution.border,
-    backgroundColor: STATUS_COLORS.caution.tint,
-    padding: 12,
-    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  noticeText: {
-    fontFamily: Fonts.regular,
-    fontSize: 13,
-    lineHeight: 19,
+  lookAlikeNoteText: {
+    flex: 1,
+    fontFamily: Fonts.medium,
+    fontSize: 12.5,
+    lineHeight: 18,
     color: STATUS_COLORS.caution.accent,
+  },
+  noticeBody: {
+    gap: 8,
+  },
+  noticeFootnote: {
+    fontFamily: Fonts.medium,
+    fontSize: 12,
+    lineHeight: 17,
+    color: BrandColors.textMuted,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BrandColors.borderLight,
   },
 });

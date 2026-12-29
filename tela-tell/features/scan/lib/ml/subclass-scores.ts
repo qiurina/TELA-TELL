@@ -33,11 +33,12 @@ export type SubclassPrediction = {
   parent: SupportedFabric;
   // Position in the model's 37 outputs.
   index: number;
-  // Share inside the selected main fabric, 0 to 1. This is what the Results card would show.
+  // Share inside the selected main fabric, 0 to 1.
   withinParentScore: number;
   withinParentPercent: number;
-  // Share of all 37 scores, 0 to 1.
+  // Share of all 37 scores, 0 to 1 (and rounded 0 to 100). This is what the Results card shows.
   jointScore: number;
+  jointPercent: number;
   verification: VerificationStatus;
   advice: AdviceMode;
   issue: CaveatIssue;
@@ -53,6 +54,8 @@ export type SubclassSummary = {
   // True when ANY of the shown subclasses is flagged ("withhold" or "caution"), or none could be
   // ranked. The exact tier is worked out in features/scan/lib/material-safety.ts.
   fiberAdviceWithheld: boolean;
+  // True when the single highest-scoring subclass belongs to a different parent than `selectedFabric`.
+  hierarchicalDisagreement: boolean;
 };
 
 function assertLimit(limit: number, label: string): void {
@@ -166,6 +169,25 @@ export function selectMainFabric(
   return rankMainFabrics(scores, taxonomy, 1)[0].material as SupportedFabric;
 }
 
+// True when the single highest-scoring subclass across the entire taxonomy belongs to a different
+// parent fabric than `selectedFabric` (ties go to the lower model index).
+export function hasHierarchicalDisagreement(
+  scores: ArrayLike<number>,
+  selectedFabric: SupportedFabric,
+  taxonomy: Taxonomy = SUB37_TAXONOMY,
+): boolean {
+  checkedTotal(scores, taxonomy);
+  let topIndex = 0;
+  let topScore = -Infinity;
+  for (let i = 0; i < scores.length; i += 1) {
+    if (scores[i] > topScore) {
+      topScore = scores[i];
+      topIndex = i;
+    }
+  }
+  return taxonomy.subclasses[topIndex].parent !== selectedFabric;
+}
+
 // Top subclasses inside one main fabric. Scores are re-based so the main fabric's subclasses
 // add up to 1. Ties go to the lower model index. Subclasses that round to 0% are left out.
 export function rankSubclasses(
@@ -204,6 +226,7 @@ export function rankSubclasses(
         withinParentScore: within,
         withinParentPercent: Math.round(within * 100),
         jointScore: joint,
+        jointPercent: Math.round(joint * 100),
         verification: caveat.verification,
         advice: caveat.advice,
         issue: caveat.issue,
@@ -221,6 +244,7 @@ export function summarizeSubclassScores(
   const mainFabrics = rankMainFabrics(scores, taxonomy, options.mainFabricLimit);
   const selectedFabric = mainFabrics[0].material as SupportedFabric;
   const subclasses = rankSubclasses(scores, selectedFabric, taxonomy, options.subclassLimit);
+  const hierarchicalDisagreement = hasHierarchicalDisagreement(scores, selectedFabric, taxonomy);
 
   return {
     mainFabrics,
@@ -228,5 +252,6 @@ export function summarizeSubclassScores(
     subclasses,
     hasSubclassChoice: taxonomy.indicesByParent[selectedFabric].length > 1,
     fiberAdviceWithheld: subclasses.length === 0 || subclasses.some((item) => item.advice !== 'caveat'),
+    hierarchicalDisagreement,
   };
 }

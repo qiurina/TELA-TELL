@@ -8,13 +8,12 @@ import {
 import type { RecentScanPreview, ScanResult } from '@/data/scans/mock-data';
 import { assessScanReliability } from '@/data/scans/scan-confidence';
 import { isCaptureType } from '@/features/results/lib/scan-details';
+import { resolveResultAdviceGate } from '@/features/results/lib/result-advice-gate';
 import { normalizeTesterFields } from '@/features/results/lib/tester-fields';
 import { buildMislabeling } from '@/features/scan/lib/create-scan-record';
 import { getFiberBadge } from '@/features/results/lib/fiber-badge';
 import { evaluateDeclaredLabel } from '@/features/scan/lib/declared-label';
 import { deleteAllScanImages, deleteScanImages } from '@/features/scan/lib/scan-image-storage';
-import { resolveMaterialSafety } from '@/features/scan/lib/material-safety';
-import { SUBCLASS_UI } from '@/features/scan/lib/ml/model-config';
 import { withValidSubclasses } from '@/features/scan/lib/scan-subclasses';
 import {
   formatScanDisplayTime,
@@ -46,7 +45,8 @@ type ScanRow = {
   resultCaptureType: string | null;
   resultEligibilityWorkflow: string | null;
   resultModel1Approved: number | null;
-  subclassesJson?: string | null;
+  resultModelVersion?: string | null;
+  subclassesJson?: unknown;
   isFavorite?: number | null;
   deletedAt?: string | null;
 };
@@ -65,6 +65,7 @@ const SCAN_LIST_COLUMNS = `scan_ID, dominantFabric, confidence, scannedAt, scann
                  CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.captureType') END AS resultCaptureType,
                  CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.eligibility.workflow') END AS resultEligibilityWorkflow,
                  CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.eligibility.model1Approved') END AS resultModel1Approved,
+                 CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.capture.modelVersion') END AS resultModelVersion,
                  CASE WHEN json_valid(resultJson) THEN json_extract(resultJson, '$.subclasses') END AS subclassesJson`;
 
 export type ScanListQuery = {
@@ -157,6 +158,7 @@ export type ScanExportEntry = {
   scan: ScanResult;
   isFavorite: boolean;
   imageUri: string | null;
+  labelStatus?: string;
 };
 
 export async function getAllScansForExport(): Promise<ScanExportEntry[]> {
@@ -185,10 +187,24 @@ export async function getAllScansForExport(): Promise<ScanExportEntry[]> {
     try {
       const parsed = withoutLegacySustainability(withValidSubclasses(JSON.parse(row.resultJson) as ScanResult));
       const { imageUri: jsonImageUri, ...withoutImage } = parsed;
+      const gate = resolveResultAdviceGate(parsed);
+      const labelStatus =
+        !gate.allowed && gate.reason !== 'unsure'
+          ? 'withheld'
+          : evaluateDeclaredLabel(
+              parsed.dominantFabric,
+              parsed.sellerLabel ?? null,
+              parsed.compositions ?? [],
+              {
+                hierarchicalDisagreement: parsed.subclasses?.hierarchicalDisagreement === true,
+                syntheticOverride: gate.allowed && Boolean(gate.syntheticMaterial),
+              },
+            ).status;
       results.push({
         scan: { ...withoutImage, createdAt: row.createdAt ?? parsed.createdAt },
         isFavorite: row.isFavorite === 1,
         imageUri: row.imageUri ?? jsonImageUri ?? null,
+        labelStatus,
       });
     } catch {
       continue;
@@ -398,40 +414,69 @@ export async function getRecentScans(limit = 5): Promise<RecentScanPreview[]> {
   return rows.map((row) => rowToPreview(row));
 }
 
-// How careful History must be with a scan whose subclass matches are disputed or not confirmed.
-// With the subclass switches off (the shipped state) this is always 'none' and nothing changes.
-function readMaterialSafety(row: ScanRow, unsure: boolean): 'none' | 'caution' | 'unclear' {
-  if (!SUBCLASS_UI.enabled || !row.subclassesJson) {
-    return 'none';
+function parseStoredSubclasses(raw: unknown): unknown {
+  if (raw === null || raw === undefined) {
+    return undefined;
+  }
+  if (typeof raw !== 'string') {
+    return raw;
   }
   try {
-    return resolveMaterialSafety({
-      ...SUBCLASS_UI,
-      dominantFabric: row.dominantFabric,
-      subclasses: JSON.parse(row.subclassesJson),
-      isUnsure: unsure,
-    }).safety;
+    return JSON.parse(raw);
   } catch {
-    return 'none';
+    // Non-JSON scalar returned by SQLite json_extract (e.g., plain text);
+    // keep as an invalid non-undefined payload so the shared gate blocks it.
+    return raw;
   }
+}
+
+function hasStoredHierarchicalDisagreement(subclasses: unknown): boolean {
+  return (
+    typeof subclasses === 'object' &&
+    subclasses !== null &&
+    !Array.isArray(subclasses) &&
+    (subclasses as { hierarchicalDisagreement?: unknown }).hierarchicalDisagreement === true
+  );
+}
+
+// Reuses the shared Results advice gate so History and Home cards apply the exact same
+// material-safety rules as all four Results screens.
+function readRowAdviceGate(
+  row: ScanRow,
+  compositions: ScanResult['compositions'],
+  subclasses: unknown,
+) {
+  return resolveResultAdviceGate({
+    dominantFabric: row.dominantFabric,
+    compositions,
+    subclasses,
+    capture: row.resultModelVersion
+      ? ({ modelVersion: row.resultModelVersion } as ScanResult['capture'])
+      : undefined,
+  });
 }
 
 function rowToPreview(row: ScanRow, retentionDays = 30): RecentScanPreview {
   let compositionText = '';
+  let compositions: ScanResult['compositions'] = [];
   let liveMislabel = row.mislabelDetected === 1;
   let unsure = false;
   let unsureReason: RecentScanPreview['unsureReason'] = null;
   let labelStatus: RecentScanPreview['labelStatus'];
   let fiberBadgeKind: RecentScanPreview['fiberBadgeKind'] = null;
   let closestCandidates: RecentScanPreview['closestCandidates'];
+  const storedSubclasses = parseStoredSubclasses(row.subclassesJson);
+  const hierarchicalDisagreement = hasStoredHierarchicalDisagreement(storedSubclasses);
 
   if (row.compositionsJson) {
     try {
-      const compositions = JSON.parse(row.compositionsJson) as ScanResult['compositions'];
+      compositions = JSON.parse(row.compositionsJson) as ScanResult['compositions'];
       compositionText = compositions
         .map((item) => `${item.material} ${item.percentage}%`)
         .join(' · ');
-      const reliability = assessScanReliability(compositions);
+      const reliability = assessScanReliability(compositions, undefined, {
+        hierarchicalDisagreement,
+      });
       unsure = !reliability.reliable;
       unsureReason = reliability.reason;
       fiberBadgeKind = getFiberBadge(row.dominantFabric, compositions, unsure)?.kind ?? null;
@@ -443,19 +488,38 @@ function rowToPreview(row: ScanRow, retentionDays = 30): RecentScanPreview {
         row.dominantFabric,
         row.sellerLabel ?? row.resultSellerLabel ?? null,
         compositions ?? [],
+        { hierarchicalDisagreement },
       ).status;
       liveMislabel = labelStatus === 'mismatch';
     } catch {
       compositionText = '';
+      compositions = [];
     }
   }
 
-  // No "Not synthetic", "Label matches" or mismatch claim for a main fabric that is not confirmed.
-  const materialSafety = readMaterialSafety(row, unsure);
-  if (materialSafety !== 'none') {
+  // No "Not synthetic", "Label matches" or mismatch claim when the shared gate blocks advice
+  // (Material unclear, Not confirmed, unsupported fabric, or corrupted/stripped sub37 metadata).
+  const adviceGate = readRowAdviceGate(row, compositions, storedSubclasses);
+  const materialSafety: 'none' | 'caution' | 'unclear' =
+    !adviceGate.allowed && (adviceGate.reason === 'unclear' || adviceGate.reason === 'caution')
+      ? adviceGate.reason
+      : 'none';
+  if (!adviceGate.allowed && adviceGate.reason !== 'unsure') {
     fiberBadgeKind = null;
     labelStatus = undefined;
     liveMislabel = false;
+  } else if (adviceGate.allowed && adviceGate.syntheticMaterial && !unsure) {
+    fiberBadgeKind =
+      getFiberBadge(row.dominantFabric, compositions, unsure, {
+        syntheticOverrideLabel: adviceGate.syntheticMaterial.label,
+      })?.kind ?? null;
+    labelStatus = evaluateDeclaredLabel(
+      row.dominantFabric,
+      row.sellerLabel ?? row.resultSellerLabel ?? null,
+      compositions ?? [],
+      { hierarchicalDisagreement, syntheticOverride: true },
+    ).status;
+    liveMislabel = labelStatus === 'mismatch';
   }
 
   const deletedAt = row.deletedAt ?? null;
@@ -525,6 +589,7 @@ export async function updateScanSellerLabel(
     parsed.dominantFabric,
     trimmed,
     parsed.compositions ?? [],
+    { hierarchicalDisagreement: parsed.subclasses?.hierarchicalDisagreement === true },
   );
   const next: ScanResult = {
     ...parsed,

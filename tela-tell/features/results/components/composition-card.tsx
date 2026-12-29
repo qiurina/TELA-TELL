@@ -9,7 +9,11 @@ import {
   COMPOSITION_SHEET_TITLE,
   type InfoSection,
 } from '@/data/fabrics/assessment-disclaimers';
-import { FABRIC_CATEGORY_COLORS, getFabricCategory } from '@/data/fabrics/fabrics';
+import {
+  FABRIC_CATEGORY_COLORS,
+  getFabricCategory,
+  type FabricCategory,
+} from '@/data/fabrics/fabrics';
 import { BrandColors, FabricBarFallback, FabricBarStyles } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
 import { type FabricComposition } from '@/data/scans/mock-data';
@@ -23,6 +27,8 @@ type CompositionCardProps = {
   heading?: string;
   // Optional extra paragraphs added to the (i) sheet, after the usual ones.
   extraInfoSections?: InfoSection[];
+  // Optional category override for the top predicted row (e.g., Synthetic for imitation materials).
+  topCategoryOverride?: FabricCategory;
 };
 
 // Shown instead of the usual heading when the material is unclear. It differs from the heading of
@@ -38,6 +44,7 @@ export function CompositionCard({
   materialSafety,
   heading,
   extraInfoSections,
+  topCategoryOverride,
 }: CompositionCardProps) {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const items = compositions ?? [];
@@ -70,7 +77,11 @@ export function CompositionCard({
       <View style={styles.list}>
         {items.map((item, index) => {
           const barStyle = getBarStyle(item.material, index);
-          const category = materialSafety ? undefined : getFabricCategory(item.material);
+          const category = materialSafety
+            ? undefined
+            : index === 0 && topCategoryOverride
+              ? topCategoryOverride
+              : getFabricCategory(item.material);
           const categoryColors = category ? FABRIC_CATEGORY_COLORS[category] : null;
 
           return (
@@ -113,11 +124,11 @@ export function CompositionCard({
 
 const styles = StyleSheet.create({
   card: {
-    gap: 14,
+    gap: 10,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
   },

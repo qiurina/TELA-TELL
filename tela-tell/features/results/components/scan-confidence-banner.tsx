@@ -1,7 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { TriangleAlert } from '@/components/ui/lucide-icons';
+import { StatusCard } from '@/components/ui/status-card';
 import { BrandColors } from '@/constants/brand';
+import { Type } from '@/constants/typography';
 import {
   LOW_CONFIDENCE_WARNING,
   UNSURE_NOTICE,
@@ -29,29 +31,29 @@ export function ScanConfidenceBanner({
 
   if (reliability && !reliability.reliable) {
     return (
-      <View style={[styles.warningCard, faintCardShadow()]}>
-        <TriangleAlert size={20} color="#ca8a04" strokeWidth={2.5} />
-        <View style={styles.warningTextBlock}>
-          <Text style={styles.warningTitle}>{UNSURE_NOTICE.title}</Text>
-          <Text style={styles.warningMessage}>
-            {reliability.reason === 'close_call'
-              ? UNSURE_NOTICE.closeCall
-              : UNSURE_NOTICE.lowConfidence}
-          </Text>
-        </View>
-      </View>
+      <StatusCard
+        icon={TriangleAlert}
+        tone="caution"
+        title={UNSURE_NOTICE.title}
+        pillLabel="Rescan">
+        <Text style={Type.body}>
+          {reliability.reason === 'close_call'
+            ? UNSURE_NOTICE.closeCall
+            : UNSURE_NOTICE.lowConfidence}
+        </Text>
+      </StatusCard>
     );
   }
 
   if (level === 'low') {
     return (
-      <View style={[styles.warningCard, faintCardShadow()]}>
-        <TriangleAlert size={20} color="#ca8a04" strokeWidth={2.5} />
-        <View style={styles.warningTextBlock}>
-          <Text style={styles.warningTitle}>{LOW_CONFIDENCE_WARNING.title}</Text>
-          <Text style={styles.warningMessage}>{LOW_CONFIDENCE_WARNING.message}</Text>
-        </View>
-      </View>
+      <StatusCard
+        icon={TriangleAlert}
+        tone="caution"
+        title={LOW_CONFIDENCE_WARNING.title}
+        pillLabel="Rescan">
+        <Text style={Type.body}>{LOW_CONFIDENCE_WARNING.message}</Text>
+      </StatusCard>
     );
   }
 
@@ -84,32 +86,6 @@ export function ScanConfidenceBanner({
 const styles = StyleSheet.create({
   wrapper: {
     gap: 10,
-  },
-  warningCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#fde68a',
-    backgroundColor: '#fffbeb',
-  },
-  warningTextBlock: {
-    flex: 1,
-    gap: 6,
-  },
-  warningTitle: {
-    fontFamily: Fonts.semiBold,
-    fontSize: 14,
-    color: '#92400e',
-    lineHeight: 20,
-  },
-  warningMessage: {
-    fontFamily: Fonts.regular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: '#a16207',
   },
   banner: {
     borderRadius: 16,

@@ -28,8 +28,8 @@ export const ECO_GUIDE_USE_NOTE =
 
 export const ECO_GUIDE_EXTRA_REDUCE_TIPS = {
   all: [
-    'Consider a properly maintained washing-machine microfiber filter; dispose of trapped lint in household trash.',
-    'Air dry when suitable; avoid unnecessary rubbing and abrasive cleaning.',
+    'Consider a properly maintained washing-machine microfiber filter, and dispose of trapped lint in household trash.',
+    'Air dry when suitable, and avoid unnecessary rubbing or abrasive cleaning.',
   ],
   syntheticOnly: [
     'If a synthetic textile is heavily fraying, prefer appropriate textile take-back over turning it into a frequently washed cleaning rag.',
@@ -43,8 +43,8 @@ export function getExtraReduceTips(isSynthetic: boolean): readonly string[] {
 }
 
 const SHORT_EXTRA_STEPS: { topic: string; text: string; syntheticOnly: boolean }[] = [
-  { topic: 'filter', text: 'Use a well-maintained microfiber filter; put trapped lint in the trash', syntheticOnly: false },
-  { topic: 'air dry', text: 'Air dry when suitable; avoid unnecessary rubbing', syntheticOnly: false },
+  { topic: 'filter', text: 'Use a well-maintained microfiber filter and put trapped lint in the trash', syntheticOnly: false },
+  { topic: 'air dry', text: 'Air dry when suitable and avoid unnecessary rubbing', syntheticOnly: false },
   {
     topic: 'take-back',
     text: 'Heavily fraying? Prefer textile take-back over making it a cleaning rag',
@@ -88,7 +88,7 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
     classification: 'Natural plant fiber',
     shedding: 'Natural lint possible; plastic microfibers: no, if pure.',
     reduceShedding: 'Wash only when needed; use a gentle, cool cycle.',
-    alternative: { name: 'Linen', reason: 'Breathable plant fiber; European flax often needs little irrigation.' },
+    alternative: { name: 'Linen', reason: 'Breathable plant fiber. European flax often needs little irrigation.' },
     reuse: 'Repair or turn worn cotton into a reusable bag or cleaning cloth.',
     sourceIds: ['S18', 'S05', 'S07', 'S09', 'S15'],
   },
@@ -109,7 +109,7 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
     reduceShedding: 'Follow delicate-care instructions; avoid unnecessary washing.',
     alternative: {
       name: 'Responsibly sourced lyocell',
-      reason: 'Soft, flowing fabric without raising silkworms; check forest sourcing.',
+      reason: 'Soft, flowing fabric without raising silkworms. Check forest sourcing.',
     },
     reuse: 'Repair or make small reusable accessories from scraps.',
     sourceIds: ['S18', 'S16', 'S12', 'S11', 'S15'],
@@ -128,9 +128,9 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
     reduceShedding: 'Wash less, cold and gently; use a microfiber filter if available.',
     alternative: {
       name: 'Linen for everyday wear; wool for fleece',
-      reason: 'Linen breathes; wool insulates. Both avoid plastic-fiber shedding if pure.',
+      reason: 'Linen breathes and wool insulates. Both avoid plastic-fiber shedding if pure.',
     },
-    reuse: 'Make sound fabric into a low-use storage pouch; use textile collection if badly frayed.',
+    reuse: 'Turn sound fabric into a low-use storage pouch, or use textile collection if badly frayed.',
     sourceIds: ['S01', 'S02', 'S04', 'S05', 'S09', 'S08', 'S15', 'S21'],
   },
   Nylon: {
@@ -150,9 +150,9 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
     reduceShedding: 'Wash only when needed, gently; catch fibers with a filter.',
     alternative: {
       name: 'Wool, or cotton knit if avoiding animal fibers',
-      reason: 'Wool offers warmth; cotton knit offers softness without plastic fibers if pure.',
+      reason: 'Wool offers warmth, and cotton knit offers softness without plastic fibers if pure.',
     },
-    reuse: 'Repurpose intact fabric for rarely handled storage; collect if heavily pilled.',
+    reuse: 'Repurpose intact fabric for rarely handled storage, or use textile collection if heavily pilled.',
     sourceIds: ['S01', 'S02', 'S03', 'S05', 'S08', 'S15', 'S21'],
   },
   Spandex: {
@@ -163,7 +163,7 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
       name: 'Rib-knit cotton for low-stretch needs',
       reason: "Knitted cotton has some give, but cannot fully replace spandex's recovery.",
     },
-    reuse: 'Repair stretch clothing; reuse intact panels or seek textile take-back.',
+    reuse: 'Repair stretch clothing, reuse intact panels, or seek textile take-back.',
     sourceIds: ['S01', 'S10', 'S05', 'S15'],
   },
   Rayon: {
@@ -172,7 +172,7 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
     reduceShedding: 'Use the care label; gentle washing helps limit fabric wear.',
     alternative: {
       name: 'Traceable, closed-loop lyocell',
-      reason: 'Similarly soft; cleaner solvent recovery is possible with responsible sourcing.',
+      reason: 'Similarly soft, with cleaner solvent recovery possible through responsible sourcing.',
     },
     reuse: 'Mend or upcycle into scarves or lightweight accessories.',
     sourceIds: ['S18', 'S11', 'S12', 'S20', 'S05', 'S15'],
@@ -183,9 +183,9 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
     reduceShedding: 'Brush or wipe instead of unnecessary washing; maintain finish.',
     alternative: {
       name: 'Cotton canvas for bags',
-      reason: 'Can make sturdy bags without animal tanning; less water-resistant.',
+      reason: 'Can make sturdy bags without animal tanning, though less water-resistant.',
     },
-    reuse: 'Repair shoes or bags; make durable patches from offcuts.',
+    reuse: 'Repair shoes or bags, or make durable patches from offcuts.',
     sourceIds: ['S17', 'S13', 'S07', 'S15', 'S18'],
   },
   Suede: {
@@ -196,7 +196,7 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
       name: 'Brushed 100% cotton',
       reason: 'Soft, matte textile feel without animal tanning, but not identical durability.',
     },
-    reuse: 'Restore and reuse; make small pouches from sound offcuts.',
+    reuse: 'Restore and reuse, or make small pouches from sound offcuts.',
     sourceIds: ['S17', 'S13', 'S07', 'S15', 'S18'],
   },
   Abaca: {
@@ -205,7 +205,7 @@ export const ECO_GUIDE: Record<SupportedFabric, FiberEcoGuide> = {
     reduceShedding: 'Avoid abrasive washing; maintain seams and edges.',
     alternative: {
       name: 'Linen for softer clothing',
-      reason: 'Another plant fiber; more suitable for softer apparel than coarse abaca.',
+      reason: 'Another plant fiber that works better for softer apparel than coarse abaca.',
     },
     reuse: 'Weave or reuse sound material as baskets, mats, or cordage.',
     sourceIds: ['S14', 'S09', 'S15', 'S18'],

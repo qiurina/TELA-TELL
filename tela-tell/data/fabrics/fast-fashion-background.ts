@@ -9,7 +9,7 @@ export const FAST_FASHION_TEXT =
 export const FAST_FASHION_BASIS_TITLE = 'About fast fashion';
 
 export const FAST_FASHION_KEEP_IN_MIND =
-  "These are global estimates, not measurements of your garment, and not specific to the Philippines. How big fast fashion's impact is remains debated. A fabric alone does not make a purchase eco-friendly; how much is bought and how often it is worn also matter.";
+  "These are global estimates, not measurements of your garment, and not specific to the Philippines. How big fast fashion's impact is remains debated. A fabric alone does not make a purchase eco-friendly. How much is bought and how often it is worn also matter.";
 
 const EMF = 'emf-new-textiles-economy-2017';
 const PETERS = 'peters-2021-fast-fashion';

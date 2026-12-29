@@ -10,6 +10,7 @@ type ProfilePreferenceRowProps = {
   title: string;
   value?: string;
   icon: ReactNode;
+  iconBg?: string;
   onPress?: () => void;
   showChevron?: boolean;
   isLast?: boolean;
@@ -21,6 +22,7 @@ export function ProfilePreferenceRow({
   title,
   value,
   icon,
+  iconBg,
   onPress,
   showChevron = true,
   isLast = false,
@@ -29,7 +31,7 @@ export function ProfilePreferenceRow({
 }: ProfilePreferenceRowProps) {
   const content = (
     <>
-      <View style={styles.iconWrap}>{icon}</View>
+      <View style={[styles.iconWrap, iconBg ? { backgroundColor: iconBg } : null]}>{icon}</View>
       <View style={styles.copy}>
         <Text style={[styles.title, titleColor ? { color: titleColor } : null]}>{title}</Text>
         {value ? (

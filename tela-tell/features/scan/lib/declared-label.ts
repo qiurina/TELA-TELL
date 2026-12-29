@@ -1,5 +1,6 @@
 import {
   findUnsupportedFibers,
+  getFabricCategory,
   resolveAllFabricAliases,
   resolveFabricAlias,
   type SupportedFabric,
@@ -8,6 +9,7 @@ import {
   assessScanReliability,
   CLEAR_SHARE_MIN_PERCENT,
   TRACE_DETECTION_MIN_PERCENT,
+  type ReliabilityOptions,
 } from '@/data/scans/scan-confidence';
 
 export type DeclaredLabelStatus = 'none' | 'unreadable' | 'match' | 'weak' | 'mismatch' | 'unsure';
@@ -41,10 +43,18 @@ function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
+const IMITATION_TERM_PATTERN =
+  /^(?:(?:faux|synthetic|vegan|artificial|pu|pvc)\s+(?:leather|suede)|leatherette|pleather)$/i;
+
+function isImitationTerm(term: string): boolean {
+  return IMITATION_TERM_PATTERN.test(term.trim());
+}
+
 export function evaluateDeclaredLabel(
   dominantFabric: string,
   declaredLabel: string | null | undefined,
   compositions: CompositionLike[] = [],
+  reliabilityOptions?: ReliabilityOptions & { syntheticOverride?: boolean },
 ): DeclaredLabelCheck {
   const label = declaredLabel?.trim() ?? '';
   if (!label) {
@@ -55,15 +65,23 @@ export function evaluateDeclaredLabel(
   const unsupported = findUnsupportedFibers(label);
 
   if (declared.length === 0) {
+    const imitationTerms = unsupported.filter(isImitationTerm);
+    const otherTerms = unsupported.filter((term) => !isImitationTerm(term));
+    let message: string;
+    if (imitationTerms.length > 0 && otherTerms.length === 0) {
+      message = `Visual scanning can't confirm genuine versus imitation materials like ${listNames(imitationTerms)}. Check the care tag.`;
+    } else if (unsupported.length > 0) {
+      message = `TELA-TELL doesn't classify ${listNames(unsupported)}, so it can't compare this label with the visual prediction.`;
+    } else {
+      message =
+        "TELA-TELL couldn't find a supported fabric name in this label. Try names like Cotton or Polyester.";
+    }
     return {
       ...NO_LABEL,
       status: 'unreadable',
       unsupported,
       title: "Can't check this label",
-      message:
-        unsupported.length > 0
-          ? `TELA-TELL can't recognize ${listNames(unsupported)}, so it can't compare this label with the scan.`
-          : "TELA-TELL couldn't find a fiber name it knows in this label. Try names like Cotton or Polyester.",
+      message,
     };
   }
 
@@ -75,6 +93,7 @@ export function evaluateDeclaredLabel(
     }
   }
   const topFabric = resolveFabricAlias(dominantFabric);
+  const topIncludedInDeclared = topFabric !== null && declared.includes(topFabric);
 
   const missing: SupportedFabric[] = [];
   const weak: DeclaredLabelCheck['weak'] = [];
@@ -90,47 +109,73 @@ export function evaluateDeclaredLabel(
 
   const skippedNote =
     unsupported.length > 0
-      ? ` ${listNames(unsupported)} can't be checked by the scan, so it was left out.`
+      ? ` ${listNames(unsupported)} can't be checked visually, so it was left out.`
       : '';
   const base = { declared, missing, weak, unsupported };
 
-  if (!assessScanReliability(compositions).reliable) {
+  if (!assessScanReliability(compositions, undefined, reliabilityOptions).reliable) {
     const detail =
       missing.length > 0
-        ? `it can't tell whether ${listNames(missing)} is really missing`
-        : "it can't confirm the label either way";
+        ? `it can't tell whether ${listNames(missing)} differs from the garment`
+        : "it can't compare the label either way";
     return {
       ...base,
       status: 'unsure',
-      title: "Can't confirm this label",
+      title: "Can't compare this label",
       message: `The scan wasn't sure what this fabric is, so ${detail}. Try another scan, or check the care tag.${skippedNote}`,
     };
   }
 
-  if (missing.length > 0) {
-    return {
-      ...base,
-      status: 'mismatch',
-      title: 'The label may not match the prediction',
-      message: `The scan may not have found ${listNames(missing)}. Check the care tag before deciding.${skippedNote}`,
-    };
-  }
-
-  if (weak.length > 0) {
+  if (
+    reliabilityOptions?.syntheticOverride &&
+    declared.some((fiber) => getFabricCategory(fiber) === 'Synthetic')
+  ) {
     return {
       ...base,
       status: 'weak',
-      title: 'Label only partly confirmed',
-      message: `The scan found only a small share of ${listNames(
-        weak.map((item) => `${item.fabric} (${item.percentage}%)`),
-      )}. This is a visual estimate, so check the care tag too.${skippedNote}`,
+      title: 'Aligns with synthetic prediction',
+      message: `This looks like a synthetic fabric, which fits the ${listNames(declared)} label.${skippedNote}`,
+    };
+  }
+
+  // When the seller's stated label includes the model's top predicted category alongside
+  // other declared fibers, do not flag a false mismatch: visual scanning predicts a single
+  // likely category and cannot verify secondary fibers or stated percentages.
+  if (missing.length > 0 && !topIncludedInDeclared) {
+    const topLabel = topFabric ?? dominantFabric;
+    return {
+      ...base,
+      status: 'mismatch',
+      title: 'Prediction differs from stated label',
+      message: `Your scan looks more like ${topLabel} than ${listNames(missing)}.${skippedNote}`,
+    };
+  }
+
+  if (missing.length > 0 || weak.length > 0) {
+    const parts: string[] = [];
+    if (weak.length > 0) {
+      parts.push(
+        `the prediction score for ${listNames(weak.map((item) => `${item.fabric} (${item.percentage}%)`))} was low`,
+      );
+    }
+    if (missing.length > 0) {
+      parts.push(`${listNames(missing)} was not among the top matches`);
+    }
+    const lead = topIncludedInDeclared && topFabric
+      ? `Your top match (${topFabric}) fits the stated label, though ${parts.join(' and ')}.`
+      : `The prediction score for ${listNames(weak.map((item) => `${item.fabric} (${item.percentage}%)`))} was low.`;
+    return {
+      ...base,
+      status: 'weak',
+      title: 'Partially aligns with prediction',
+      message: `${lead} A photo scan picks one main fabric and can't verify blend percentages.${skippedNote}`,
     };
   }
 
   return {
     ...base,
     status: 'match',
-    title: 'Label matches',
+    title: 'Aligns with prediction',
     message: skippedNote.trim(),
   };
 }

@@ -51,18 +51,18 @@ describe('buildSensitivityCaution', () => {
     }
   });
 
-  it('always explains that the list cannot be reliably checked, for "material unclear"', () => {
+  it('always explains that matching is paused, for "material unclear"', () => {
     for (const sensitive of [['Wool'], ['Silk'], ['Polyester']] as SupportedFabric[][]) {
       expect(build(sensitive)?.notices[0]).toBe(SENSITIVITY_CAUTION_COPY.unclear);
     }
-    expect(SENSITIVITY_CAUTION_COPY.unclear).toMatch(/can't be reliably checked/);
-    expect(SENSITIVITY_CAUTION_COPY.unclear).toMatch(/material is unclear/);
+    expect(SENSITIVITY_CAUTION_COPY.unclear).toMatch(/paused/i);
+    expect(SENSITIVITY_CAUTION_COPY.unclear).toMatch(/material is unclear/i);
   });
 
-  it('uses the "not confirmed" wording for the middle tier', () => {
+  it('uses the paused wording for the middle tier', () => {
     const result = build(['Wool'], { safety: 'caution', syntheticCaution: 'possible' });
     expect(result?.notices[0]).toBe(SENSITIVITY_CAUTION_COPY.caution);
-    expect(SENSITIVITY_CAUTION_COPY.caution).toMatch(/fiber is not confirmed/);
+    expect(SENSITIVITY_CAUTION_COPY.caution).toMatch(/until this fiber is confirmed/i);
   });
 
   it('warns about a possible synthetic or imitation material only when the list includes synthetic fibers', () => {
@@ -103,5 +103,17 @@ describe('buildSensitivityCaution', () => {
   it('never states that the material is safe, natural or fine', () => {
     const copy = Object.values(SENSITIVITY_CAUTION_COPY).join('\n');
     expect(copy).not.toMatch(/\bsafe\b|natural|hypoallergenic|no conflict|nothing found|all clear/i);
+  });
+
+  it('warns users with synthetic sensitivities on syntheticMaterialOverride even when safety is none', () => {
+    expect(
+      build(['Polyester'], { safety: 'none', syntheticMaterialOverride: true }),
+    ).toEqual({
+      alert: null,
+      notices: [SENSITIVITY_CAUTION_COPY.syntheticReported],
+    });
+    expect(
+      build(['Cotton'], { safety: 'none', syntheticMaterialOverride: true }),
+    ).toBeNull();
   });
 });

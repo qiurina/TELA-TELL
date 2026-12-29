@@ -87,25 +87,29 @@ export function ProfileView() {
           <ProfilePreferenceRow
             title="Fabric allergies"
             value={allergies}
-            icon={<TriangleAlert size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            iconBg="#FEF2F2"
+            icon={<TriangleAlert size={18} color="#DC2626" strokeWidth={2.25} />}
             onPress={() => openNested(PROFILE_ALLERGIES_HREF)}
           />
           <ProfilePreferenceRow
             title="Preferred fabrics"
             value={preferred}
-            icon={<Heart size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            iconBg="#FDF2F8"
+            icon={<Heart size={18} color="#DB2777" strokeWidth={2.25} />}
             onPress={() => openNested(PROFILE_PREFERRED_HREF)}
           />
           <ProfilePreferenceRow
             title="Weather"
             value={weather}
-            icon={<Sun size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            iconBg="#FEF3C7"
+            icon={<Sun size={18} color="#D97706" strokeWidth={2.25} />}
             onPress={() => openNested(PROFILE_WEATHER_HREF)}
           />
           <ProfilePreferenceRow
             title="Occasion"
             value={occasion}
-            icon={<Calendar size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            iconBg="#F3E8FF"
+            icon={<Calendar size={18} color="#7C3AED" strokeWidth={2.25} />}
             onPress={() => openNested(PROFILE_OCCASION_HREF)}
             isLast
           />
@@ -117,13 +121,15 @@ export function ProfileView() {
         <ProfileGroupedCard>
           <ProfilePreferenceRow
             title="Favorite scans"
-            icon={<Bookmark size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            iconBg="#FEF9C3"
+            icon={<Bookmark size={18} color="#CA8A04" strokeWidth={2.25} />}
             onPress={() => openNested(PROFILE_FAVORITES_HREF)}
           />
           <ProfilePreferenceRow
             title="Recently deleted"
             value="Restore within 30 days"
-            icon={<Trash2 size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            iconBg="#F1F5F9"
+            icon={<Trash2 size={18} color="#475569" strokeWidth={2.25} />}
             onPress={() => openNested(PROFILE_DELETED_HREF)}
             isLast
           />
@@ -135,12 +141,14 @@ export function ProfileView() {
         <ProfileGroupedCard>
           <ProfilePreferenceRow
             title="Replay tutorial"
+            iconBg="#E2F3F5"
             icon={<CircleHelp size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
             onPress={() => openNested(TUTORIAL_HREF)}
           />
           <ProfilePreferenceRow
             title="About TELA-TELL"
-            icon={<Info size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            iconBg="#E6F6EE"
+            icon={<Info size={18} color="#15803D" strokeWidth={2.25} />}
             onPress={() => openNested(PROFILE_ABOUT_HREF)}
           />
           <ProfilePreferenceRow
@@ -152,7 +160,8 @@ export function ProfileView() {
                   ? 'Backup and reset'
                   : `${formatBytes(photoStorage.bytes)} used`
             }
-            icon={<Database size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            iconBg="#EEF2FF"
+            icon={<Database size={18} color="#4F46E5" strokeWidth={2.25} />}
             onPress={() => openNested(PROFILE_DATA_HREF)}
             isLast
           />

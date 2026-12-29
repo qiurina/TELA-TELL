@@ -10,6 +10,115 @@ export type ExplainerSection = {
 export const SHEDDING_EXPLAINER_INTRO =
   'A short guide to how and why some fabrics release tiny fibers, what the studies found, and what the estimate in the app means.';
 
+export const SHEDDING_HERO = {
+  title: 'How clothes shed tiny fibers',
+  subtitle: 'Washing, drying, and everyday wear loosen tiny fibers. Here is what matters most.',
+} as const;
+
+export const SHEDDING_COMPARE = {
+  synthetic: {
+    label: 'Synthetic',
+    examples: 'Polyester, Nylon, Acrylic',
+    summary: 'Releases plastic microfibers that persist in water and did not break down in lab tests.',
+  },
+  natural: {
+    label: 'Natural',
+    examples: 'Cotton, Wool, Linen',
+    summary: 'Sheds natural lint too, not plastic. Cotton and rayon broke down much faster in lab water tests.',
+  },
+  takeaway: 'Both shed lint in the wash, but only synthetics release plastic microfibers.',
+} as const;
+
+export type SheddingFactorIcon = 'layers' | 'droplets' | 'wind' | 'shirt';
+
+export type SheddingFactor = {
+  icon: SheddingFactorIcon;
+  title: string;
+  body: string;
+};
+
+export const SHEDDING_FACTORS: readonly SheddingFactor[] = [
+  {
+    icon: 'layers',
+    title: 'Loose weaves',
+    body: 'Thick fleece and open knits shed more than tight weaves.',
+  },
+  {
+    icon: 'droplets',
+    title: 'Hot water',
+    body: 'Hotter washes and high water ratios pull loose more fibers.',
+  },
+  {
+    icon: 'wind',
+    title: 'Tumble drying',
+    body: 'Dryer tumbling shakes synthetic fibers loose into the air.',
+  },
+  {
+    icon: 'shirt',
+    title: 'Wear & age',
+    body: 'Rubbing and age change how much a piece sheds over time.',
+  },
+] as const;
+
+export const SHEDDING_EASY_TIPS: readonly string[] = [
+  'Wash full loads on a cool, shorter cycle.',
+  'Air dry when you can instead of tumble drying.',
+  'Check care tags on fleece, knits, and stretchy pieces.',
+] as const;
+
+export type ExplainerPoint = {
+  lead: string;
+  tag: string;
+  icon: 'droplets' | 'layers' | 'sparkles' | 'shirt';
+  body: string;
+};
+
+export const SHEDDING_STUDY_POINTS: readonly ExplainerPoint[] = [
+  {
+    lead: 'Synthetic wash tests',
+    tag: 'Lab washes',
+    icon: 'droplets',
+    body: 'Polyester, acrylic, and nylon all released plastic fibers, though amounts varied by fabric.',
+  },
+  {
+    lead: 'Structure matters',
+    tag: 'Weave vs. knit',
+    icon: 'layers',
+    body: 'Woven nylon shed less than polyester fleece, showing weave and knit matter too.',
+  },
+  {
+    lead: 'Stretch blends',
+    tag: '2-10% spandex',
+    icon: 'sparkles',
+    body: 'Cotton with more spandex shed more fibers in wash tests.',
+  },
+  {
+    lead: 'Mixed fabrics',
+    tag: 'Varies by test',
+    icon: 'shirt',
+    body: 'Blend studies disagree because each tested different fabrics and wash setups.',
+  },
+] as const;
+
+export const SHEDDING_ESTIMATE_VISUAL = {
+  levelsCaption: 'General guide from selected lab studies, not a fiber count of your item.',
+  confidenceBadge: '82% match',
+  confidenceTitle: 'Confidence is not blend %',
+  confidenceBody: 'Shows visual match confidence, not how much of that fiber is in the garment.',
+  notes: [
+    {
+      icon: 'tag' as const,
+      title: 'Unstudied & look-alike fabrics',
+      body: 'Silk, linen, abaca, leather, and suede lack wash studies here, and faux hides can look real.',
+    },
+    {
+      icon: 'shield' as const,
+      title: 'Not medical advice',
+      body: 'Covers fiber shedding only and makes no claim about personal health effects.',
+    },
+  ],
+} as const;
+
 export const SHEDDING_EXPLAINER_SECTIONS: ExplainerSection[] = [
   {
     heading: 'Why fabrics shed',

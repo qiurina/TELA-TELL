@@ -54,7 +54,7 @@ export const PROFILE_CARE_REMINDER = statement(
   'guidance', 'finished-product', ['ginetex-care'],
 );
 
-export const PROFILE_PREDICTION_NOTICE = 'Predicted material — this scan does not confirm fiber composition.';
+export const PROFILE_PREDICTION_NOTICE = 'Predicted fabric. This scan does not confirm actual fiber content.';
 export const PROFILE_REFERENCE_CAPTION = 'Example reference swatch. Appearance varies.';
 
 export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducation> = {
@@ -77,7 +77,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
       limitations: observation('Fuzz, wrinkles and weave pattern do not establish cotton content.', 'identification'),
     },
     care: [
-      statement('Use the permitted washing and drying methods. Check bleach permission; some garments shrink during laundering.', 'guidance', 'finished-product', ['ginetex-care', 'uga-fibers']),
+      statement('Use the permitted washing and drying methods. Check bleach permission, since some garments shrink during laundering.', 'guidance', 'finished-product', ['ginetex-care', 'uga-fibers']),
     ],
   },
   Wool: {
@@ -93,7 +93,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
     },
     look: {
       photos: statement('Wool textiles may look hairy, lofty, smooth or felted. Combed worsted fabrics can have little visible fuzz.', 'qualified', 'fabric', ['cameo-worsted'], 'Smooth worsted construction is supported; the appearance list is descriptive, not diagnostic.'),
-      handling: statement('Some fabrics feel springy after gentle compression; coarser fibers may feel prickly.', 'qualified', 'fabric', ['woolmark-fiber', 'wool-diameter-review'], 'Handling is required. Fiber diameter affects prickle; it is not universal to wool or proof of composition.'),
+      handling: statement('Some fabrics feel springy after gentle compression, while coarser fibers may feel prickly.', 'qualified', 'fabric', ['woolmark-fiber', 'wool-diameter-review'], 'Handling is required. Fiber diameter affects prickle; it is not universal to wool or proof of composition.'),
       similarAppearances: observation('Acrylic, cashmere, alpaca and blends.', 'identification'),
       limitations: observation('Fuzziness or softness alone does not identify sheep wool.', 'identification'),
     },
@@ -112,7 +112,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
       ],
     },
     look: {
-      photos: observation('Some fabrics show a smooth surface, sheen and flowing folds; other silk constructions look crisp or textured.', 'fabric'),
+      photos: observation('Some fabrics show a smooth surface, sheen and flowing folds, while other silk constructions look crisp or textured.', 'fabric'),
       handling: observation('Feel and flexibility vary. Changing the viewing angle may reveal differences in sheen.', 'fabric'),
       similarAppearances: observation('Polyester satin, rayon and acetate fabrics.', 'identification'),
       limitations: statement('Satin describes a weave, not a fiber. Shine does not confirm silk.', 'qualified', 'identification', ['cameo-satin'], 'Satin construction is supported; shine alone is not a validated silk test.'),
@@ -134,7 +134,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
     },
     look: {
       photos: statement('Some fabrics show thicker yarn sections, called slubs, and visible creases.', 'qualified', 'fabric', ['cotton-inc-yarns', 'uga-fibers'], 'Slub terminology and linen creasing are supported; their occurrence is not a composition test.'),
-      handling: observation('Some feel crisp or crease readily; processed linen can feel softer.', 'fabric'),
+      handling: observation('Some feel crisp or crease readily, while processed linen can feel softer.', 'fabric'),
       similarAppearances: observation('Cotton, ramie, hemp and linen-look synthetics.', 'identification'),
       limitations: statement('Slubs can be manufactured in other fibers. Wrinkles and plain weave do not prove linen.', 'qualified', 'identification', ['cotton-inc-yarns'], 'Manufactured slubs are documented yarn effects; the visual limitation is a practical inference.'),
     },
@@ -147,7 +147,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
     classification: statement('Synthetic fiber', 'supported', 'fiber', ['cameo-polyester']),
     about: {
       origin: statement('Polyester is manufactured from synthetic polymers.', 'supported', 'fiber', ['cameo-polyester']),
-      description: statement('Polyester is a family of manufactured fibers. PET is used in textile polyester; fiber forms and finishes vary.', 'supported', 'fiber', ['cameo-polyester']),
+      description: statement('Polyester is a family of manufactured fibers. PET is used in textile polyester, and fiber forms and finishes vary.', 'supported', 'fiber', ['cameo-polyester']),
       properties: [
         statement('Polyester fibers generally absorb little moisture.', 'supported', 'fiber', ['cameo-polyester']),
         statement('Many polyester textiles resist creasing, but stretch, shrinkage and wrinkle behavior vary with yarns, construction, heat-setting and finishing.', 'qualified', 'fabric', ['cameo-polyester', 'uga-fibers'], 'General tendencies do not guarantee that a garment will keep its size, resist wrinkles or have a fixed amount of stretch.'),
@@ -156,7 +156,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
     },
     look: {
       photos: observation('Polyester fabrics can look shiny, matte, smooth, fuzzy or textured.', 'fabric'),
-      handling: observation('Some resist creasing; feel depends on yarns and finishing.', 'fabric'),
+      handling: observation('Some resist creasing, and feel depends on yarns and finishing.', 'fabric'),
       similarAppearances: observation('Nylon, silk, rayon and blends.', 'identification'),
       limitations: observation('Polyester has no single identifying surface. Shine or crease resistance does not confirm it.', 'identification'),
     },
@@ -234,7 +234,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
     classification: statement('Regenerated cellulosic fiber', 'supported', 'fiber', ['cameo-rayon']),
     about: {
       origin: statement('Rayon is made by processing cellulose and forming it into new fibers, often from wood pulp.', 'supported', 'fiber', ['cameo-rayon', 'lenzing-technologies']),
-      description: statement('Viscose is a common type of rayon. Modal and lyocell are related regenerated-cellulose fibers with different processes and properties; use the specific fiber name when known.', 'qualified', 'fiber', ['cameo-rayon', 'lenzing-technologies'], 'The educational distinction does not change the app\'s existing Rayon aliases or imply the scanner distinguishes these subtypes.'),
+      description: statement('Viscose is a common type of rayon. Modal and lyocell are related regenerated-cellulose fibers with different processes and properties. Use the specific fiber name when known.', 'qualified', 'fiber', ['cameo-rayon', 'lenzing-technologies'], 'The educational distinction does not change the app\'s existing Rayon aliases or imply the scanner distinguishes these subtypes.'),
       properties: [
         statement('Conventional viscose is absorbent and can lose strength when wet.', 'supported', 'fiber', ['cameo-rayon']),
         statement('Do not apply conventional viscose\'s wet-strength behavior to every modal or lyocell product.', 'qualified', 'finished-product', ['lenzing-technologies', 'cameo-rayon'], 'Production and fiber variants differ; this is not a universal care or wet-strength rating for modal or lyocell.'),
@@ -247,7 +247,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
       limitations: observation('Drape and sheen do not establish rayon content or distinguish viscose, modal and lyocell.', 'identification'),
     },
     care: [
-      statement('Check the specific fiber name and finished item\'s care instructions. Handle washable, delicate viscose gently when wet; avoid wringing and follow its drying instructions.', 'guidance', 'finished-product', ['cameo-rayon', 'ginetex-care'], 'Viscose-specific precaution; not a rule that every regenerated-cellulose article requires hand washing.'),
+      statement('Check the specific fiber name and finished item\'s care instructions. Handle washable, delicate viscose gently when wet, avoid wringing, and follow its drying instructions.', 'guidance', 'finished-product', ['cameo-rayon', 'ginetex-care'], 'Viscose-specific precaution; not a rule that every regenerated-cellulose article requires hand washing.'),
     ],
   },
   Leather: {
@@ -262,18 +262,18 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
     },
     look: {
       photos: statement('Surfaces may show grain, pebbling, smooth coatings or creases.', 'qualified', 'material', ['cci-leather', 'isu-leather-care'], 'Documented possible surfaces, not authentication criteria.'),
-      handling: observation('Flexibility and surface feel vary; neither authenticates the material.', 'identification'),
+      handling: observation('Flexibility and surface feel vary, and neither authenticates the material.', 'identification'),
       similarAppearances: statement('PU- or PVC-coated imitation leather.', 'qualified', 'identification', ['cameo-imitation-leather'], 'Imitation materials are documented; no pairwise photo-authentication test was verified.'),
       limitations: statement('Grain may be embossed on genuine or imitation materials. Surface photographs alone do not authenticate leather.', 'qualified', 'identification', ['cci-leather', 'cameo-imitation-leather'], 'Shared manufactured grain supports a cautious limitation, not a measurement of scanner accuracy.'),
     },
     care: [
       statement('Follow the finished product\'s instructions for its particular leather finish. Use cleaners or conditioners only when approved for that item.', 'guidance', 'finished-product', ['cci-leather', 'isu-leather-care'], 'No universal cleaner, conditioner or washing method is recommended.'),
-      statement('If it gets wet, follow its drying instructions; leather garments are generally air-dried away from heat. Store away from persistent dampness and direct heat.', 'guidance', 'finished-product', ['isu-leather-care'], 'Garment guidance; other leather products and specialized finishes may need different treatment.'),
+      statement('If it gets wet, follow its drying instructions. Leather garments are generally air-dried away from heat. Store away from persistent dampness and direct heat.', 'guidance', 'finished-product', ['isu-leather-care'], 'Garment guidance; other leather products and specialized finishes may need different treatment.'),
     ],
   },
   Suede: {
     displayName: 'Suede',
-    classification: statement('Animal-hide material; type of leather', 'supported', 'material', ['lrl-suede']),
+    classification: statement('Animal-hide material (type of leather)', 'supported', 'material', ['lrl-suede']),
     about: {
       origin: statement('Suede is leather with a buffed, raised surface, commonly made from split hide.', 'supported', 'material', ['lrl-suede']),
       description: statement('Its fine surface fibers form a velvet-like layer called nap.', 'supported', 'material', ['lrl-suede']),
@@ -283,12 +283,12 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
     },
     look: {
       photos: statement('A fine, fuzzy nap may show areas of different shading.', 'qualified', 'material', ['lrl-suede'], 'The nap is documented; directional shading is a descriptive observation, not an authentication test.'),
-      handling: observation('The surface may feel soft; changing the nap direction can change its appearance.', 'material'),
+      handling: observation('The surface may feel soft, and changing the nap direction can change its appearance.', 'material'),
       similarAppearances: statement('Nubuck, synthetic microsuede and brushed textiles.', 'qualified', 'identification', ['lrl-suede', 'cameo-faux-suede'], 'Nubuck and faux suede are documented; the list is an educational comparison, not a validated discrimination method.'),
       limitations: statement('Synthetic materials can imitate suede\'s nap. Softness and directional shading do not confirm animal origin.', 'qualified', 'identification', ['cameo-faux-suede'], 'Documented imitation supports the limitation; softness requires touch.'),
     },
     care: [
-      statement('Use the finished product\'s recommended cleaning method. Brush gently only when suitable for its finish; seek appropriate specialist cleaning for difficult stains.', 'guidance', 'finished-product', ['isu-leather-care'], 'General garment advice; do not apply a shoe-cleaning method to every suede article.'),
+      statement('Use the finished product\'s recommended cleaning method. Brush gently only when suitable for its finish, and seek appropriate specialist cleaning for difficult stains.', 'guidance', 'finished-product', ['isu-leather-care'], 'General garment advice; do not apply a shoe-cleaning method to every suede article.'),
       statement('Follow its storage instructions. Suede garments generally benefit from ventilation, away from direct heat and persistent dampness.', 'guidance', 'finished-product', ['isu-leather-care']),
     ],
   },
@@ -310,7 +310,7 @@ export const FIBER_PROFILE_EDUCATION: Record<SupportedFabric, FiberProfileEducat
       limitations: statement('Color, coarse texture and open weave do not confirm abaca. Sinamay names a fabric, not a fiber species.', 'qualified', 'identification', ['philfida-roadmap'], 'Sinamay weaving is documented; the visual limitation is an educational inference.'),
     },
     care: [
-      statement('Follow instructions for the finished article. Check cleaning guidance for its dyes, coatings, stiffening and shape; do not assume every abaca product has the same washing requirements.', 'guidance', 'finished-product', [], 'Conservative product-led guidance. Agricultural and raw-fiber sources do not verify abaca-specific garment-care procedures.'),
+      statement('Follow instructions for the finished article. Check cleaning guidance for its dyes, coatings, stiffening and shape, and do not assume every abaca product has the same washing requirements.', 'guidance', 'finished-product', [], 'Conservative product-led guidance. Agricultural and raw-fiber sources do not verify abaca-specific garment-care procedures.'),
     ],
   },
 };

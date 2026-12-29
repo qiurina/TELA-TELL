@@ -10,6 +10,7 @@ export type PrimaryFiberResult = {
 export function getPrimaryFiberResult(
   dominantFabric: string,
   compositions: CompositionInput[] | null | undefined,
+  options?: { forceSynthetic?: boolean },
 ): PrimaryFiberResult | null {
   const ranked = [...(compositions ?? [])].sort((a, b) => b.percentage - a.percentage);
   const fiber =
@@ -27,6 +28,7 @@ export function getPrimaryFiberResult(
   return {
     fiber,
     confidence: prediction?.percentage,
-    classification: category === 'Synthetic' ? 'Synthetic' : 'Not Synthetic',
+    classification:
+      options?.forceSynthetic || category === 'Synthetic' ? 'Synthetic' : 'Not Synthetic',
   };
 }

@@ -1,17 +1,57 @@
 import { resolveFabricAlias, SUPPORTED_FABRICS, type SupportedFabric } from '@/data/fabrics/fabrics';
 import type { ScanSubclassItem, ScanSubclasses } from '@/data/scans/mock-data';
 import type { SubclassSummary } from '@/features/scan/lib/ml/subclass-scores';
-import { findSubclass, SUB37_LABELS_SHA256 } from '@/features/scan/lib/ml/taxonomy';
+import { findSubclass, SUB37_LABELS_SHA256, SUB37_TAXONOMY, type Taxonomy } from '@/features/scan/lib/ml/taxonomy';
 
 // Phase 3 of the 37-subclass work: how optional subclass predictions are checked and saved.
-// Nothing creates this data yet, and nothing shows it. The scan workflow and the Results screen
-// do not import this file (see subclass-phase1-guards.test.ts).
 //
 // The saved data holds names and scores only. Whether a subclass is verified, or whether fiber
 // advice must be withheld for it, is looked up at display time (material-caveats.ts), so an
 // old scan can never keep a stale "verified" flag.
 
 export const SUB37_TAXONOMY_ID = `sub37-${SUB37_LABELS_SHA256.slice(0, 8)}`;
+
+// Pre-rename sub37 taxonomy hash (before color words were removed from Nylon Organza / Nylon Satin).
+// Keeping this in the versioned registry lets older saved sub37 scans load and round-trip cleanly.
+export const LEGACY_SUB37_COLOR_TAXONOMY_ID = 'sub37-f8afc42e';
+
+export type TaxonomyRegistration = {
+  taxonomy: Taxonomy;
+  canonicalTaxonomyId: string;
+  idAliases?: Readonly<Record<string, string>>;
+};
+
+const LEGACY_NYLON_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  'Nylon/Nylon Organza Blue': 'Nylon/Nylon Organza',
+  'Nylon/Nylon Satin Pink': 'Nylon/Nylon Satin',
+});
+
+// Versioned registry of supported subclass taxonomies. Future taxonomies (such as sub39) register
+// here alongside sub37 so existing saved scans and new scans coexist safely in SQLite and backups.
+export const SUPPORTED_TAXONOMIES: Readonly<Record<string, TaxonomyRegistration>> = Object.freeze({
+  [SUB37_TAXONOMY_ID]: Object.freeze({
+    taxonomy: SUB37_TAXONOMY,
+    canonicalTaxonomyId: SUB37_TAXONOMY_ID,
+  }),
+  [LEGACY_SUB37_COLOR_TAXONOMY_ID]: Object.freeze({
+    taxonomy: SUB37_TAXONOMY,
+    canonicalTaxonomyId: SUB37_TAXONOMY_ID,
+    idAliases: LEGACY_NYLON_ALIASES,
+  }),
+});
+
+export function resolveTaxonomyRegistration(taxonomyId: unknown): TaxonomyRegistration | null {
+  if (typeof taxonomyId !== 'string') {
+    return null;
+  }
+  return Object.prototype.hasOwnProperty.call(SUPPORTED_TAXONOMIES, taxonomyId)
+    ? SUPPORTED_TAXONOMIES[taxonomyId]
+    : null;
+}
+
+export function isKnownTaxonomyId(taxonomyId: unknown): boolean {
+  return resolveTaxonomyRegistration(taxonomyId) !== null;
+}
 
 export const MAX_SAVED_SUBCLASSES = 3;
 
@@ -33,9 +73,16 @@ export function normalizeScanSubclasses(
   if (!isRecord(value) || expectedParent === null) {
     return undefined;
   }
-  const { taxonomyId, modelVersion, parent, items } = value;
+  const { taxonomyId, modelVersion, parent, items, hierarchicalDisagreement } = value;
 
-  if (taxonomyId !== SUB37_TAXONOMY_ID) {
+  const registration = resolveTaxonomyRegistration(taxonomyId);
+  if (!registration) {
+    return undefined;
+  }
+  if (
+    hierarchicalDisagreement !== undefined &&
+    typeof hierarchicalDisagreement !== 'boolean'
+  ) {
     return undefined;
   }
   if (
@@ -58,12 +105,15 @@ export function normalizeScanSubclasses(
   const seen = new Set<string>();
   const clean: ScanSubclassItem[] = [];
   let previousScore = Infinity;
+  let previousJoint = Infinity;
   let scoreSum = 0;
+  let jointSum = 0;
   for (const item of items as unknown[]) {
     if (!isRecord(item) || typeof item.id !== 'string') {
       return undefined;
     }
-    const entry = findSubclass(item.id);
+    const resolvedId = registration.idAliases?.[item.id] ?? item.id;
+    const entry = findSubclass(resolvedId, registration.taxonomy);
     if (!entry || entry.parent !== parent || seen.has(entry.id)) {
       return undefined;
     }
@@ -75,21 +125,40 @@ export function normalizeScanSubclasses(
     if (rounded > previousScore) {
       return undefined;
     }
+    let roundedJoint: number | undefined;
+    if (item.jointPercent !== undefined) {
+      const joint = item.jointPercent;
+      if (typeof joint !== 'number' || !Number.isFinite(joint) || joint < 0 || joint > 100) {
+        return undefined;
+      }
+      roundedJoint = Math.round(joint);
+      if (roundedJoint > previousJoint || roundedJoint > rounded + SCORE_SUM_TOLERANCE) {
+        return undefined;
+      }
+      previousJoint = roundedJoint;
+      jointSum += roundedJoint;
+    }
     seen.add(entry.id);
     previousScore = rounded;
     scoreSum += rounded;
     // The name always comes from the taxonomy, so a stored name can never differ from the id.
-    clean.push({ id: entry.id, name: entry.name, score: rounded });
+    clean.push({
+      id: entry.id,
+      name: entry.name,
+      score: rounded,
+      ...(roundedJoint !== undefined ? { jointPercent: roundedJoint } : {}),
+    });
   }
-  if (scoreSum > 100 + SCORE_SUM_TOLERANCE) {
+  if (scoreSum > 100 + SCORE_SUM_TOLERANCE || jointSum > 100 + SCORE_SUM_TOLERANCE) {
     return undefined;
   }
 
   return {
-    taxonomyId: SUB37_TAXONOMY_ID,
+    taxonomyId: registration.canonicalTaxonomyId,
     modelVersion: modelVersion.trim(),
     parent: parent as SupportedFabric,
     items: clean,
+    ...(hierarchicalDisagreement === true ? { hierarchicalDisagreement: true } : {}),
   };
 }
 
@@ -110,7 +179,9 @@ export function buildScanSubclasses(
         id: item.id,
         name: item.name,
         score: item.withinParentPercent,
+        jointPercent: item.jointPercent,
       })),
+      ...(summary.hierarchicalDisagreement ? { hierarchicalDisagreement: true } : {}),
     },
     summary.selectedFabric,
   );

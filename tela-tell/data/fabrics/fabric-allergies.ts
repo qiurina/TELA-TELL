@@ -5,7 +5,7 @@ import type { FabricComposition } from '@/data/scans/mock-data';
 
 // Basis: DermNet [25], Reich & Warshaw 2010 [26].
 export const SENSITIVITY_CAVEAT =
-  'A photo cannot confirm fiber content or detect dyes and finishes, which commonly cause clothing-related allergic reactions. Check the label; suggested alternatives are not guaranteed suitable for you.';
+  'A photo cannot confirm fiber content or detect dyes and finishes, which commonly cause clothing-related allergic reactions. Check the label, as suggested alternatives are not guaranteed suitable for you.';
 
 function listNames(names: string[]): string {
   if (names.length <= 1) {
@@ -175,8 +175,12 @@ function filterAlternatives(
 function getAlternatives(
   fabric: SupportedFabric,
   excludeFabrics: SupportedFabric[] = [],
+  syntheticOverride = false,
 ): HypoallergenicAlternative[] {
-  const base = FABRIC_ALTERNATIVES[fabric] ?? DEFAULT_ALTERNATIVES;
+  const raw = FABRIC_ALTERNATIVES[fabric] ?? DEFAULT_ALTERNATIVES;
+  const base = syntheticOverride
+    ? raw.filter((item) => !/microfiber|synthetic/i.test(`${item.name} ${item.note}`))
+    : raw;
   return filterAlternatives(base, excludeFabrics);
 }
 
@@ -184,6 +188,7 @@ export function getAllergyAlert(
   sensitiveFabrics: SupportedFabric[],
   dominantFabric: string,
   compositions: FabricComposition[] = [],
+  options?: { syntheticOverride?: boolean },
 ): AllergyAlert | null {
   if (sensitiveFabrics.length === 0) {
     return null;
@@ -200,7 +205,11 @@ export function getAllergyAlert(
       detectedFabric,
       conflictDetected: false,
       message: 'No conflict',
-      alternatives: getAlternatives(sensitiveFabrics[0], sensitiveFabrics),
+      alternatives: getAlternatives(
+        sensitiveFabrics[0],
+        sensitiveFabrics,
+        Boolean(options?.syntheticOverride),
+      ),
     };
   }
 
@@ -212,7 +221,11 @@ export function getAllergyAlert(
       conflictFibers.map((item) => item.fabric),
       resolveFabricAlias(dominantFabric),
     ),
-    alternatives: getAlternatives(matchedSensitive, sensitiveFabrics),
+    alternatives: getAlternatives(
+      matchedSensitive,
+      sensitiveFabrics,
+      Boolean(options?.syntheticOverride),
+    ),
     conflictFibers,
   };
 }

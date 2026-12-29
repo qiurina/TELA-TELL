@@ -59,13 +59,22 @@ describe('app.config.js', () => {
     expect(config.android.adaptiveIcon).toEqual(base.android.adaptiveIcon);
   });
 
-  it('is set by the internal profile in eas.json together with the new-model switch', () => {
+  it('enables the variant, sub37 and Brand Examples only in the internal EAS profile', () => {
     const eas = JSON.parse(readFileSync(join(__dirname, '../eas.json'), 'utf8')) as {
       build: Record<string, { extends?: string; env?: Record<string, string>; android?: { buildType?: string } }>;
     };
     const profile = eas.build['sub37-internal'];
     expect(profile.extends).toBe('preview');
-    expect(profile.env).toEqual({ EXPO_PUBLIC_MODEL2_MODE: 'sub37', APP_VARIANT: 'sub37-internal' });
+    expect(profile.env).toEqual({
+      EXPO_PUBLIC_MODEL2_MODE: 'sub37',
+      EXPO_PUBLIC_BRAND_EXAMPLES: 'true',
+      APP_VARIANT: 'sub37-internal',
+    });
     expect(eas.build.preview.android?.buildType).toBe('apk');
+    for (const [name, other] of Object.entries(eas.build)) {
+      if (name === 'sub37-internal') continue;
+      expect(other.extends).not.toBe('sub37-internal');
+      expect(other.env?.EXPO_PUBLIC_BRAND_EXAMPLES).toBeUndefined();
+    }
   });
 });

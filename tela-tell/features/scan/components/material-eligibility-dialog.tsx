@@ -25,6 +25,34 @@ type Props = {
   onRescan: () => void;
   onDismiss: () => void;
   experimentalGallery?: boolean;
+  galleryCheckFailed?: boolean;
+};
+
+const GALLERY_COPY = {
+  fabric: {
+    title: 'Fabric Detected',
+    message: 'This photo looks like fabric. Continue to fabric identification?',
+  },
+  non_fabric: {
+    title: 'Not a Fabric',
+    message: "This doesn't look like fabric. Try another photo.",
+  },
+  uncertain: {
+    title: 'Choose Another Photo',
+    message: 'Use a close-up that fills the frame with fabric.',
+  },
+};
+
+const LIVE_COPY = {
+  fabric: { title: 'Fabric', message: 'Fabric detected. Continue to identification.' },
+  non_fabric: {
+    title: 'Not a Fabric',
+    message: 'Make sure the 200× lens is resting flat on the fabric, then rescan.',
+  },
+  uncertain: {
+    title: 'Rescan Fabric',
+    message: 'Fill the frame with fabric, hold the phone steady, and try again.',
+  },
 };
 
 export function MaterialEligibilityDialog({
@@ -33,37 +61,24 @@ export function MaterialEligibilityDialog({
   onRescan,
   onDismiss,
   experimentalGallery = false,
+  galleryCheckFailed = false,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const stackActions = width <= 360 || fontScale >= 1.3;
   const route = result?.route ?? 'uncertain';
   const isFabric = route === 'fabric';
   const isNonFabric = route === 'non_fabric';
-  const title = isFabric
-    ? 'Fabric'
-    : isNonFabric
-      ? 'Non-fabric'
-      : experimentalGallery
-        ? 'Uncertain'
-        : 'Review Scan';
-  const message = experimentalGallery
-    ? isFabric
-      ? 'This photo looks like fabric. Continue to fabric identification?'
-      : isNonFabric
-        ? "This doesn't look like fabric. Try another photo."
-        : "We couldn't confirm whether this is fabric. Choose another photo or continue without confirmation."
-    : isFabric
-      ? 'Fabric detected. Continue to identification.'
-      : isNonFabric
-        ? 'Fabric identification stopped. Check the 200× lens and rescan.'
-        : 'The material check could not finish. Rescan, or continue anyway.';
+  const { title, message } = galleryCheckFailed
+    ? { title: 'Could Not Check Photo', message: 'Choose another photo and try again.' }
+    : (experimentalGallery ? GALLERY_COPY : LIVE_COPY)[route];
+  const canContinue = !galleryCheckFailed && isFabric;
   const color = isFabric ? '#15803D' : isNonFabric ? '#B91C1C' : '#A16207';
   const background = isFabric ? '#DCFCE7' : isNonFabric ? '#FEE2E2' : '#FEF3C7';
   const Icon = isFabric ? CircleCheck : isNonFabric ? ShieldAlert : CircleHelp;
 
   return (
     <Modal
-      visible={result !== null}
+      visible={result !== null || galleryCheckFailed}
       transparent
       animationType="fade"
       onRequestClose={onDismiss}
@@ -97,7 +112,7 @@ export function MaterialEligibilityDialog({
               </Text>
             </Pressable>
 
-            {!isNonFabric ? (
+            {canContinue ? (
               <Pressable
                 style={({ pressed }) => [
                   styles.continueWrap,
@@ -106,24 +121,14 @@ export function MaterialEligibilityDialog({
                 ]}
                 onPress={onContinue}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  isFabric
-                    ? 'Confirm fabric and continue to identification'
-                    : experimentalGallery
-                      ? 'Continue unverified to fabric identification'
-                      : 'Continue anyway to fabric identification'
-                }>
+                accessibilityLabel="Confirm fabric and continue to identification">
                 <LinearGradient
                   colors={[BrandColors.gradientStart, BrandColors.primary, BrandColors.primaryDark]}
                   start={{ x: 0, y: 0.5 }}
                   end={{ x: 1, y: 0.5 }}
                   style={[styles.continueButton, primaryButtonShadow()]}>
                   <Text style={styles.continueText}>
-                    {isFabric
-                      ? 'Continue'
-                      : experimentalGallery
-                        ? 'Continue Unverified'
-                        : 'Continue Anyway'}
+                    {experimentalGallery ? 'Identify Fabric' : 'Continue'}
                   </Text>
                 </LinearGradient>
               </Pressable>

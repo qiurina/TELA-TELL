@@ -70,6 +70,7 @@ export type MaterialCheckStatus = 'prototype_fabric' | 'unverified' | 'unavailab
 export type ScanCaptureMeta = {
   captureType: CaptureType;
   clipOnLens?: boolean;
+  zoomFactor?: number;
   modelVersion: string;
   burstCount: number;
   inferenceMs: number;
@@ -101,6 +102,8 @@ export type ScanSubclassItem = {
   name: string;
   // Score inside the selected main fabric, 0 to 100.
   score: number;
+  // Overall share across all subclasses, 0 to 100 (optional for older saved scans).
+  jointPercent?: number;
 };
 
 export type ScanSubclasses = {
@@ -112,6 +115,8 @@ export type ScanSubclasses = {
   parent: SupportedFabric;
   // Best first, 1 to 3 items.
   items: ScanSubclassItem[];
+  // True when the single highest-scoring subclass belongs to a different parent than `parent`.
+  hierarchicalDisagreement?: boolean;
 };
 
 export type ScanResult = {

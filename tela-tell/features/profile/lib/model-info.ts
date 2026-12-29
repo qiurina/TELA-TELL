@@ -1,21 +1,18 @@
 import type { ModelMode, ModelPlan } from '@/features/scan/lib/ml/model-config';
 
-// What Settings → About says about the model setting. It describes how the app is CONFIGURED.
-// It never says the model loaded or ran, because only the setting is checked here.
+// Describes which fabric model the app is set up to use in Settings → About.
+// It never claims the model has loaded or been validated.
 
 export const MODEL_INFO_COPY = {
-  title: 'Model',
-  modelLabel: 'Configured model',
-  versionLabel: 'Version',
-  original: 'Original 12-class model',
-  development: 'Development 37-subclass model',
-  developmentNote: 'For development testing only. Results are not validated.',
-  unavailableNote: 'The development model was requested but is not available, so the original model is used.',
-  settingNote: "This shows the app's setting. It does not check that the model loaded.",
+  modelLabel: 'Scanner',
+  versionLabel: 'Build',
+  original: 'Standard 12-fabric model',
+  development: 'Preview 37-fabric model',
+  developmentNote: 'Preview build for testing.',
+  unavailableNote: 'Preview model unavailable. Using the standard model.',
 };
 
 export type ModelInfo = {
-  title: string;
   rows: { label: string; value: string }[];
   notes: string[];
 };
@@ -27,22 +24,20 @@ export function describeModelConfiguration(input: {
 }): ModelInfo {
   if (input.plan.mode === 'sub37') {
     return {
-      title: MODEL_INFO_COPY.title,
       rows: [
         { label: MODEL_INFO_COPY.modelLabel, value: MODEL_INFO_COPY.development },
         { label: MODEL_INFO_COPY.versionLabel, value: input.plan.version },
       ],
-      notes: [MODEL_INFO_COPY.developmentNote, MODEL_INFO_COPY.settingNote],
+      notes: [MODEL_INFO_COPY.developmentNote],
     };
   }
 
   const fellBack = input.requestedMode === 'sub37';
   return {
-    title: MODEL_INFO_COPY.title,
     rows: [
       { label: MODEL_INFO_COPY.modelLabel, value: MODEL_INFO_COPY.original },
       { label: MODEL_INFO_COPY.versionLabel, value: input.originalVersion },
     ],
-    notes: [...(fellBack ? [MODEL_INFO_COPY.unavailableNote] : []), MODEL_INFO_COPY.settingNote],
+    notes: fellBack ? [MODEL_INFO_COPY.unavailableNote] : [],
   };
 }

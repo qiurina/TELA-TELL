@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ChevronRight, type IconProps } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
@@ -20,8 +20,10 @@ export function CardLink({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}>
-      {Icon ? <Icon size={16} color={BrandColors.primaryDark} strokeWidth={2.25} /> : null}
-      <Text style={[Type.link, styles.label]}>{label}</Text>
+      <View style={styles.left}>
+        {Icon ? <Icon size={15} color={BrandColors.primaryDark} strokeWidth={2.2} /> : null}
+        <Text style={[Type.link, styles.label]}>{label}</Text>
+      </View>
       <ChevronRight size={16} color={BrandColors.primaryDark} strokeWidth={2.25} />
     </Pressable>
   );
@@ -31,18 +33,24 @@ const styles = StyleSheet.create({
   button: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 12,
+    paddingBottom: 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BrandColors.borderLight,
+  },
+  left: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
-    minHeight: 46,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    backgroundColor: BrandColors.lavenderCard,
+    minWidth: 0,
   },
   label: {
     flexShrink: 1,
-    textAlign: 'center',
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.72,
   },
 });

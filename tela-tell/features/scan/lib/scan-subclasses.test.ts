@@ -4,6 +4,8 @@ import { summarizeSubclassScores } from '@/features/scan/lib/ml/subclass-scores'
 import { findSubclass, SUB37_LABELS_SHA256, SUB37_TAXONOMY } from '@/features/scan/lib/ml/taxonomy';
 import {
   buildScanSubclasses,
+  isKnownTaxonomyId,
+  LEGACY_SUB37_COLOR_TAXONOMY_ID,
   MAX_SAVED_SUBCLASSES,
   normalizeScanSubclasses,
   SUB37_TAXONOMY_ID,
@@ -45,10 +47,34 @@ function dist(weights: Record<string, number>): number[] {
   return scores;
 }
 
-describe('SUB37_TAXONOMY_ID', () => {
+describe('SUB37_TAXONOMY_ID and versioned taxonomy compatibility', () => {
   it('names the taxonomy by the start of its pinned file hash', () => {
     expect(SUB37_TAXONOMY_ID).toBe(`sub37-${SUB37_LABELS_SHA256.slice(0, 8)}`);
-    expect(SUB37_TAXONOMY_ID).toBe('sub37-f8afc42e');
+    expect(SUB37_TAXONOMY_ID).toBe('sub37-68d19cef');
+    expect(isKnownTaxonomyId(SUB37_TAXONOMY_ID)).toBe(true);
+    expect(isKnownTaxonomyId(LEGACY_SUB37_COLOR_TAXONOMY_ID)).toBe(true);
+    expect(isKnownTaxonomyId('sub99-00000000')).toBe(false);
+  });
+
+  it('migrates legacy pre-rename sub37-f8afc42e Nylon color names cleanly to canonical sub37 ids', () => {
+    const legacyNylon = {
+      taxonomyId: LEGACY_SUB37_COLOR_TAXONOMY_ID,
+      modelVersion: 'candidate-model-1',
+      parent: 'Nylon',
+      items: [
+        { id: 'Nylon/Nylon Organza Blue', name: 'Nylon Organza Blue', score: 70 },
+        { id: 'Nylon/Nylon Satin Pink', name: 'Nylon Satin Pink', score: 30 },
+      ],
+    };
+    expect(normalizeScanSubclasses(legacyNylon, 'Nylon')).toEqual({
+      taxonomyId: SUB37_TAXONOMY_ID,
+      modelVersion: 'candidate-model-1',
+      parent: 'Nylon',
+      items: [
+        { id: 'Nylon/Nylon Organza', name: 'Nylon Organza', score: 70 },
+        { id: 'Nylon/Nylon Satin', name: 'Nylon Satin', score: 30 },
+      ],
+    });
   });
 });
 
@@ -111,7 +137,7 @@ describe('normalizeScanSubclasses accepts valid data', () => {
     expect(Object.keys((result.items as object[])[0]).sort()).toEqual(['id', 'name', 'score']);
   });
 
-  it('keeps disputed subclasses as plain predictions, with no verified flag saved', () => {
+  it('keeps synthetic-override subclasses as plain predictions, with no verified flag saved', () => {
     for (const [parent, id] of [
       ['Leather', 'Leather/Leatherette'],
       ['Silk', 'Silk/Synthetic Silk Velvet'],
@@ -124,7 +150,7 @@ describe('normalizeScanSubclasses accepts valid data', () => {
       expect(result?.items[0].id).toBe(id);
       expect(JSON.stringify(result)).not.toMatch(/verif|advice|withhold/i);
       expect(getMaterialCaveat(id).verification).toBe('unverified');
-      expect(getMaterialCaveat(id).advice).toBe('withhold');
+      expect(getMaterialCaveat(id).syntheticMaterial).not.toBeNull();
     }
   });
 });
@@ -147,7 +173,7 @@ describe('normalizeScanSubclasses rejects invalid data instead of throwing', () 
 
   it('rejects a different or missing taxonomy', () => {
     expect(normalizeScanSubclasses({ ...copy(), taxonomyId: 'sub37-deadbeef' }, 'Cotton')).toBeUndefined();
-    expect(normalizeScanSubclasses({ ...copy(), taxonomyId: 'sub40-f8afc42e' }, 'Cotton')).toBeUndefined();
+    expect(normalizeScanSubclasses({ ...copy(), taxonomyId: 'sub40-68d19cef' }, 'Cotton')).toBeUndefined();
     const { taxonomyId: _removed, ...without } = copy();
     expect(normalizeScanSubclasses(without, 'Cotton')).toBeUndefined();
   });
@@ -267,7 +293,7 @@ describe('normalizeScanSubclasses rejects invalid data instead of throwing', () 
 });
 
 describe('buildScanSubclasses (saved shape from a Phase 1 summary)', () => {
-  it('saves the top 3 subclasses of the selected fabric with their within-fabric scores', () => {
+  it('saves the top 3 subclasses of the selected fabric with their within-fabric and joint scores', () => {
     const summary = summarizeSubclassScores(
       dist({
         'Cotton/Cotton Denim': 0.35,
@@ -284,12 +310,47 @@ describe('buildScanSubclasses (saved shape from a Phase 1 summary)', () => {
       modelVersion: 'candidate-model-1',
       parent: 'Cotton',
       items: [
-        { id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 56 },
-        { id: 'Cotton/Cotton Twill', name: 'Cotton Twill', score: 32 },
-        { id: 'Cotton/Cotton Jersey', name: 'Cotton Jersey', score: 8 },
+        { id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 56, jointPercent: 35 },
+        { id: 'Cotton/Cotton Twill', name: 'Cotton Twill', score: 32, jointPercent: 20 },
+        { id: 'Cotton/Cotton Jersey', name: 'Cotton Jersey', score: 8, jointPercent: 5 },
       ],
     });
     expect(normalizeScanSubclasses(saved, 'Cotton')).toEqual(saved);
+  });
+
+  it('persists hierarchicalDisagreement when the globally top-1 subclass belongs to another parent', () => {
+    const summary = summarizeSubclassScores(
+      dist({
+        'Cotton/Cotton Corduroy': 0.16,
+        'Cotton/Cotton Denim': 0.16,
+        'Cotton/Cotton Flannel': 0.16,
+        'Cotton/Cotton Gauze': 0.16,
+        'Cotton/Cotton Jersey': 0.16,
+        'Rayon/Viscose Rayon': 0.2,
+      }),
+    );
+    const saved = buildScanSubclasses(summary, 'candidate-model-1');
+    expect(saved?.hierarchicalDisagreement).toBe(true);
+    expect(normalizeScanSubclasses(saved, 'Cotton')).toEqual(saved);
+  });
+
+  it('rejects invalid jointPercent or non-boolean hierarchicalDisagreement payloads', () => {
+    const base = {
+      taxonomyId: SUB37_TAXONOMY_ID,
+      modelVersion: 'candidate-model-1',
+      parent: 'Cotton',
+      items: [{ id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 60, jointPercent: 48 }],
+    };
+    expect(normalizeScanSubclasses(base, 'Cotton')?.items[0].jointPercent).toBe(48);
+    expect(
+      normalizeScanSubclasses({ ...base, items: [{ ...base.items[0], jointPercent: 90 }] }, 'Cotton'),
+    ).toBeUndefined();
+    expect(
+      normalizeScanSubclasses({ ...base, items: [{ ...base.items[0], jointPercent: -1 }] }, 'Cotton'),
+    ).toBeUndefined();
+    expect(
+      normalizeScanSubclasses({ ...base, hierarchicalDisagreement: 'yes' }, 'Cotton'),
+    ).toBeUndefined();
   });
 
   it('survives a JSON round trip and still validates', () => {

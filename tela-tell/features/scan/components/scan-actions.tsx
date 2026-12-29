@@ -7,7 +7,6 @@ import {
   Camera,
   ChevronRight,
   ImagePlus,
-  Microscope,
   Plus,
   Settings,
   Tag,
@@ -29,9 +28,6 @@ type FloatingCaptureBarProps = {
   onUpload: () => void;
   onTryAnother: () => void;
   isAnalyzing?: boolean;
-  showLensToggle?: boolean;
-  lensConfirmed?: boolean;
-  onToggleLens?: () => void;
 };
 
 export function FloatingCaptureBar({
@@ -40,9 +36,6 @@ export function FloatingCaptureBar({
   onUpload,
   onTryAnother,
   isAnalyzing,
-  showLensToggle = false,
-  lensConfirmed = false,
-  onToggleLens,
 }: FloatingCaptureBarProps) {
   return (
     <View style={styles.controlsRow}>
@@ -83,29 +76,7 @@ export function FloatingCaptureBar({
         </LinearGradient>
       </Pressable>
 
-      {showLensToggle ? (
-        <Pressable
-          style={({ pressed }) => [
-            styles.sideButton,
-            styles.lensButton,
-            lensConfirmed && styles.lensButtonActive,
-            pressed && styles.pressed,
-            isAnalyzing && styles.disabled,
-          ]}
-          onPress={onToggleLens}
-          disabled={isAnalyzing}
-          accessibilityRole="switch"
-          accessibilityLabel={`200× lens ${lensConfirmed ? 'on' : 'off'}`}
-          accessibilityHint={
-            lensConfirmed
-              ? 'Turns off the lens confirmation'
-              : 'Opens the lens confirmation'
-          }
-          accessibilityState={{ checked: lensConfirmed, disabled: Boolean(isAnalyzing) }}>
-          <Microscope size={20} color={BrandColors.white} strokeWidth={2.2} />
-          <Text style={styles.lensButtonText}>200×</Text>
-        </Pressable>
-      ) : hasPreview ? (
+      {hasPreview ? (
         <Pressable
           style={({ pressed }) => [
             styles.sideButton,
@@ -365,19 +336,6 @@ const styles = StyleSheet.create({
   sideButtonPlaceholder: {
     width: 48,
     height: 48,
-  },
-  lensButton: {
-    gap: 1,
-  },
-  lensButtonActive: {
-    backgroundColor: BrandColors.primary,
-    borderColor: 'rgba(255,255,255,0.72)',
-  },
-  lensButtonText: {
-    fontFamily: Fonts.semiBold,
-    fontSize: 9,
-    lineHeight: 11,
-    color: BrandColors.white,
   },
   shutterOuter: {
     width: 76,

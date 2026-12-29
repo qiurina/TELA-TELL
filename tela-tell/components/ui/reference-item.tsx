@@ -1,54 +1,74 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ChevronRight } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
 import { Fonts } from '@/constants/fonts';
 import { sourceLabel, type Source } from '@/data/fabrics/source-registry';
 
 function openReference(url: string) {
-  Linking.openURL(url).catch(() => {
-  });
+  Linking.openURL(url).catch(() => {});
 }
 
 export function ReferenceItem({ source, number }: { source: Source; number: number }) {
   return (
-    <View style={styles.referenceItem}>
-      <Text style={styles.sourceItem}>
-        [{number}] {sourceLabel(source)}. {source.title}.
-      </Text>
-      <Text style={styles.referenceUsedFor}>Used for: {source.usedFor}</Text>
-      <Pressable
-        onPress={() => openReference(source.url)}
-        hitSlop={6}
-        accessibilityRole="link"
-        accessibilityLabel={`Open reference ${number}: ${source.title}`}>
-        <Text style={styles.referenceLink} numberOfLines={1}>
-          Open source (needs internet)
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      onPress={() => openReference(source.url)}
+      accessibilityRole="link"
+      accessibilityLabel={`Open reference ${number}: ${source.title}`}>
+      <View style={styles.badge}>
+        <Text style={styles.badgeText}>{number}</Text>
+      </View>
+      <View style={styles.copy}>
+        <Text style={styles.title} numberOfLines={2}>
+          {source.title}
         </Text>
-      </Pressable>
-    </View>
+        <Text style={styles.meta} numberOfLines={1}>
+          {sourceLabel(source)}
+        </Text>
+      </View>
+      <ChevronRight size={15} color={BrandColors.textMuted} strokeWidth={2.25} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  referenceItem: {
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+  badge: {
+    minWidth: 26,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: BrandColors.lavenderCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 11,
+    color: BrandColors.primaryDark,
+  },
+  copy: {
+    flex: 1,
     gap: 2,
   },
-  sourceItem: {
-    fontFamily: Fonts.regular,
-    fontSize: 12,
-    lineHeight: 18,
+  title: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12.5,
+    lineHeight: 17,
     color: BrandColors.text,
   },
-  referenceUsedFor: {
+  meta: {
     fontFamily: Fonts.regular,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 11.5,
     color: BrandColors.textMuted,
-  },
-  referenceLink: {
-    fontFamily: Fonts.semiBold,
-    fontSize: 12,
-    lineHeight: 18,
-    color: BrandColors.primary,
   },
 });

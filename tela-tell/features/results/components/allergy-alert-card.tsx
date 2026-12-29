@@ -5,8 +5,10 @@ import { InfoButton } from '@/components/ui/info-button';
 import { InfoSheet } from '@/components/ui/info-sheet';
 import { CircleCheck, TriangleAlert } from '@/components/ui/lucide-icons';
 import { BrandColors } from '@/constants/brand';
-import { SENSITIVITY_CAVEAT, type AllergyAlert } from '@/data/fabrics/fabric-allergies';
 import { Fonts } from '@/constants/fonts';
+import { faintCardShadow } from '@/constants/shadows';
+import { STATUS_COLORS } from '@/constants/status-colors';
+import { SENSITIVITY_CAVEAT, type AllergyAlert } from '@/data/fabrics/fabric-allergies';
 
 type AllergyAlertCardProps = {
   alert: AllergyAlert;
@@ -38,15 +40,16 @@ export function AllergyAlertCard({
     <View
       style={[
         styles.card,
+        faintCardShadow(),
         compact && styles.cardCompact,
         stacked && styles.cardStacked,
         isConflict ? styles.cardConflict : styles.cardClear,
       ]}>
       <View style={[styles.iconChip, isConflict ? styles.iconChipConflict : styles.iconChipClear]}>
         {isConflict ? (
-          <TriangleAlert size={15} color="#B45309" strokeWidth={2.5} />
+          <TriangleAlert size={15} color={STATUS_COLORS.caution.accent} strokeWidth={2.35} />
         ) : (
-          <CircleCheck size={15} color="#15803D" strokeWidth={2.25} />
+          <CircleCheck size={15} color={STATUS_COLORS.good.accent} strokeWidth={2.25} />
         )}
       </View>
 
@@ -88,14 +91,14 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    borderRadius: 14,
-    padding: 12,
+    gap: 12,
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
   },
   cardCompact: {
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
   cardStacked: {
     flex: 1,
@@ -104,34 +107,30 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardConflict: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-    borderLeftWidth: 3,
-    borderLeftColor: '#D97706',
+    backgroundColor: STATUS_COLORS.caution.tint,
+    borderColor: STATUS_COLORS.caution.border,
   },
   cardClear: {
     backgroundColor: BrandColors.white,
     borderColor: BrandColors.borderLight,
-    borderLeftWidth: 3,
-    borderLeftColor: '#16A34A',
   },
   iconChip: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   iconChipConflict: {
-    backgroundColor: '#FCEEDD',
+    backgroundColor: STATUS_COLORS.caution.pill,
   },
   iconChipClear: {
-    backgroundColor: '#E3F6EA',
+    backgroundColor: STATUS_COLORS.good.tint,
   },
   body: {
     flex: 1,
-    gap: 2,
+    gap: 3,
     minWidth: 0,
   },
   title: {
@@ -139,7 +138,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   titleConflict: {
-    color: '#92400E',
+    color: STATUS_COLORS.caution.accent,
   },
   titleClear: {
     color: BrandColors.text,
@@ -156,7 +155,7 @@ const styles = StyleSheet.create({
   message: {
     fontFamily: Fonts.regular,
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
     color: BrandColors.textMuted,
   },
 });

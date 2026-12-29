@@ -15,6 +15,7 @@ export type LegacyEligibilityReason = Exclude<
 
 export type EligibilityWorkflow =
   | 'verified_200x_model1'
+  | 'live_assumed_200x_model1'
   | 'model1_uncertain_user_confirmed'
   | 'gallery_model1_fabric_user_confirmed'
   | 'gallery_model1_uncertain_user_confirmed'

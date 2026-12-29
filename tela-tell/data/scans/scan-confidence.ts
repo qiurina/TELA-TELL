@@ -42,6 +42,10 @@ export type UnsureThresholds = {
   minMarginPoints: number;
 };
 
+export type ReliabilityOptions = {
+  hierarchicalDisagreement?: boolean;
+};
+
 export const DEFAULT_UNSURE_THRESHOLDS: UnsureThresholds = {
   minConfidencePercent: UNSURE_MIN_CONFIDENCE_PERCENT,
   minMarginPoints: UNSURE_MIN_MARGIN_POINTS,
@@ -50,9 +54,13 @@ export const DEFAULT_UNSURE_THRESHOLDS: UnsureThresholds = {
 export function assessScanReliability(
   compositions: CompositionInput[] | null | undefined,
   thresholds: UnsureThresholds = DEFAULT_UNSURE_THRESHOLDS,
+  options?: ReliabilityOptions,
 ): ScanReliability {
   const ranked = [...(compositions ?? [])].sort((a, b) => b.percentage - a.percentage);
   if (ranked.length === 0) {
+    if (options?.hierarchicalDisagreement === true) {
+      return { reliable: false, reason: 'close_call', topPercent: 0, marginPoints: 0 };
+    }
     return { reliable: true, reason: null, topPercent: 0, marginPoints: 0 };
   }
 
@@ -63,6 +71,9 @@ export function assessScanReliability(
     return { reliable: false, reason: 'low_confidence', topPercent, marginPoints };
   }
   if (marginPoints < thresholds.minMarginPoints) {
+    return { reliable: false, reason: 'close_call', topPercent, marginPoints };
+  }
+  if (options?.hierarchicalDisagreement === true) {
     return { reliable: false, reason: 'close_call', topPercent, marginPoints };
   }
   return { reliable: true, reason: null, topPercent, marginPoints };

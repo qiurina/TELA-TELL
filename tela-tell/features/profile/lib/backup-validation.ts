@@ -49,6 +49,7 @@ function validateCapture(value: unknown): ScanCaptureMeta {
   requireValid(record(value), 'capture');
   requireValid(['live_camera', 'system_camera', 'gallery'].includes(value.captureType as string), 'capture type');
   requireValid(value.clipOnLens === undefined || typeof value.clipOnLens === 'boolean', 'lens setting');
+  requireValid(value.zoomFactor === undefined || numberInRange(value.zoomFactor, 1, 50), 'zoom factor');
   requireValid(typeof value.modelVersion === 'string', 'capture settings');
   requireValid(Number.isInteger(value.burstCount) && numberInRange(value.burstCount, 1), 'burst count');
   requireValid(numberInRange(value.inferenceMs) && numberInRange(value.totalMs), 'capture timing');
@@ -97,8 +98,10 @@ export function validateBackupScan(value: unknown): ScanResult {
       || CONSTRUCTION_OPTIONS.some((item) => item.value === fields.construction), 'construction');
   }
   const sellerLabel = typeof value.sellerLabel === 'string' ? value.sellerLabel : undefined;
-  const check = evaluateDeclaredLabel(value.dominantFabric, sellerLabel ?? null, compositions);
   const subclasses = normalizeScanSubclasses(value.subclasses, primary);
+  const check = evaluateDeclaredLabel(value.dominantFabric, sellerLabel ?? null, compositions, {
+    hierarchicalDisagreement: subclasses?.hierarchicalDisagreement === true,
+  });
   return {
     id: value.id,
     dominantFabric: value.dominantFabric,

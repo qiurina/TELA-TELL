@@ -21,6 +21,7 @@ type HealthAdvisorySectionProps = {
   healthRisk: SyntheticHealthRisk | null;
   onReduceShedding?: () => void;
   showSensitivity?: boolean;
+  syntheticOverride?: boolean;
 };
 
 export function HealthAdvisorySection({
@@ -30,6 +31,7 @@ export function HealthAdvisorySection({
   healthRisk,
   onReduceShedding,
   showSensitivity = true,
+  syntheticOverride = false,
 }: HealthAdvisorySectionProps) {
   const preferences = useSyncExternalStore(
     subscribeUserPreferences,
@@ -42,16 +44,20 @@ export function HealthAdvisorySection({
   }
 
   const fiberStatus = healthRisk ? null : getFiberStatusAdvisory(dominantFabric, compositions, isUnsure);
-  const allergy = getAllergyAlert(preferences.sensitiveFabrics, dominantFabric, compositions);
+  const allergy = getAllergyAlert(preferences.sensitiveFabrics, dominantFabric, compositions, {
+    syntheticOverride,
+  });
   const sensitivityMatch = showSensitivity && allergy?.conflictDetected ? allergy : null;
 
   if (!healthRisk && !fiberStatus && !sensitivityMatch) {
     return null;
   }
 
+  const sectionTitle = healthRisk ? HEALTH_ADVISORY_LABEL : 'FIBER STATUS';
+
   return (
     <View style={styles.section}>
-      <SectionLabel title={HEALTH_ADVISORY_LABEL} />
+      <SectionLabel title={sectionTitle} />
       {healthRisk ? (
         <SyntheticHealthRiskCard risk={healthRisk} onReduceShedding={onReduceShedding} />
       ) : null}

@@ -97,7 +97,7 @@ describe('health risk advisory', () => {
     )!;
     expect(withNylon.otherSynthetics).toEqual(['Nylon']);
     expect(otherSyntheticNote(withNylon.otherSynthetics)).toBe(
-      'Nylon also appears among the predictions. The scan cannot confirm a blend; check the label for actual fiber content.',
+      'Nylon also appears among the predictions. The scan cannot confirm a blend. Check the label for actual fiber content.',
     );
 
     const trace = getFiberStatusAdvisory(

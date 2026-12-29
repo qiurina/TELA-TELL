@@ -3,9 +3,10 @@
  */
 import BetterSqlite3 from 'better-sqlite3';
 
-import type { ScanResult, ScanSubclasses } from '@/data/scans/mock-data';
+import type { ScanCaptureMeta, ScanResult, ScanSubclasses } from '@/data/scans/mock-data';
 import { SCHEMA_SQL } from '@/db/schema';
-import { getRecentScans, getScanStats, getScansPage, saveScan } from '@/db/scans';
+import { getFavoriteScansPage, getRecentScans, getScanStats, getScansPage, saveScan } from '@/db/scans';
+import { resolveResultAdviceGate } from '@/features/results/lib/result-advice-gate';
 import { buildScanProfile } from '@/features/scan/lib/build-scan-profile';
 import { SUB37_TAXONOMY_ID } from '@/features/scan/lib/scan-subclasses';
 
@@ -114,45 +115,44 @@ describe('History and Home with the subclass switch on (test only)', () => {
     ['Leather', 'Leather/Leatherette'],
     ['Silk', 'Silk/Synthetic Silk Velvet'],
     ['Suede', 'Suede/Suede Gamusa'],
-  ])('shows %s as "unclear", with no Not synthetic or Label matches claim (%s)', async (parent, id) => {
+  ])('classifies %s as synthetic based on its top subclass (%s)', async (parent, id) => {
     turnOn();
     await save(buildScan('s1', parent, [id], { sellerLabel: parent }));
     const result = await preview('s1');
-    expect(result.materialSafety).toBe('unclear');
-    expect(result.fiberBadgeKind).toBeNull();
-    expect(result.labelStatus).toBeUndefined();
-    expect(result.mislabeling).toBe(false);
+    expect(result.materialSafety).toBeUndefined();
+    expect(result.fiberBadgeKind).toBe('likely');
+    expect((await getScanStats()).synthetic).toBe(1);
   });
 
   it.each([
     ['Silk', 'Silk/Charmeuse Silk'],
     ['Silk', 'Silk/Satin Silk'],
     ['Wool', 'Wool/Wool Felt'],
-  ])('shows %s as "caution" for %s, with the same claims removed', async (parent, id) => {
+  ])('keeps %s non-blocking in history for look-alike %s', async (parent, id) => {
     turnOn();
     await save(buildScan('s2', parent, [id], { sellerLabel: parent }));
     const result = await preview('s2');
-    expect(result.materialSafety).toBe('caution');
-    expect(result.fiberBadgeKind).toBeNull();
-    expect(result.labelStatus).toBeUndefined();
+    expect(result.materialSafety).toBeUndefined();
+    expect(result.fiberBadgeKind).toBe('not_synthetic');
+    expect(result.labelStatus).toBe('match');
   });
 
-  it('does not report a label mismatch based on an unconfirmed fabric', async () => {
+  it('does not falsely flag a synthetic seller label as mismatched on a synthetic subclass', async () => {
     turnOn();
-    await save(buildScan('mismatch', 'Silk', ['Silk/Synthetic Silk Velvet'], { sellerLabel: '100% Polyester' }));
+    await save(buildScan('synth_compat', 'Silk', ['Silk/Synthetic Silk Velvet'], { sellerLabel: '100% Polyester' }));
     await save(buildScan('plain_mismatch', 'Silk', null, { sellerLabel: '100% Polyester' }));
     expect((await preview('plain_mismatch')).labelStatus).toBe('mismatch');
-    const flagged = await preview('mismatch');
-    expect(flagged.labelStatus).toBeUndefined();
+    const flagged = await preview('synth_compat');
+    expect(flagged.labelStatus).toBe('weak');
     expect(flagged.mislabeling).toBe(false);
     expect((await getScanStats()).mislabeled).toBe(1);
   });
 
-  it('checks every shown subclass, not just the highest', async () => {
+  it('flags caution when a synthetic subclass appears second behind a natural top subclass', async () => {
     turnOn();
     await save(buildScan('second', 'Silk', ['Silk/Jacquard Silk', 'Silk/Synthetic Silk Velvet']));
-    await save(buildScan('third', 'Silk', ['Silk/Jacquard Silk', 'Silk/Mikado Silk', 'Silk/Satin Silk']));
-    expect((await preview('second')).materialSafety).toBe('unclear');
+    await save(buildScan('third', 'Silk', ['Silk/Jacquard Silk', 'Silk/Mikado Silk', 'Silk/Synthetic Silk Velvet']));
+    expect((await preview('second')).materialSafety).toBe('caution');
     expect((await preview('third')).materialSafety).toBe('caution');
   });
 
@@ -171,17 +171,161 @@ describe('History and Home with the subclass switch on (test only)', () => {
     expect(after[1].labelStatus).toBe('match');
   });
 
-  it('ignores data from another model version and invalid data', async () => {
+  it('withholds summary pills and marks "unclear" for unapproved model versions, invalid/unknown subclasses, and stripped sub37 records', async () => {
     turnOn();
-    await save(buildScan('other', 'Leather', null, { subclasses: subclasses('Leather', ['Leather/Leatherette'], 'sub37-other') }));
-    await save(buildScan('bad', 'Leather', null));
-    mockDb
-      .prepare('UPDATE tblScan SET resultJson = ? WHERE scan_ID = ?')
-      .run(JSON.stringify({ ...buildScan('bad', 'Leather', null), subclasses: { nope: true } }), 'bad');
-    for (const id of ['other', 'bad']) {
+    const sub37Capture: ScanCaptureMeta = {
+      captureType: 'live_camera',
+      modelVersion: VERSION,
+      burstCount: 3,
+      inferenceMs: 20,
+      totalMs: 40,
+      sharpness: 350,
+      sharpnessCheck: 'passed',
+    };
+
+    // 1. Unapproved sub37 model version
+    await save(
+      buildScan('other_version', 'Leather', null, {
+        sellerLabel: 'Leather',
+        subclasses: subclasses('Leather', ['Leather/Leatherette'], 'sub37-other'),
+      }),
+    );
+
+    // 2. Approved sub37 scan with missing/stripped subclasses (e.g., stripped by withValidSubclasses on save)
+    await save(
+      buildScan('stripped_sub37', 'Cotton', null, {
+        sellerLabel: 'Cotton',
+        capture: sub37Capture,
+        subclasses: {
+          taxonomyId: SUB37_TAXONOMY_ID,
+          modelVersion: VERSION,
+          parent: 'Cotton',
+          items: [{ id: 'Cotton/Unknown Weave', name: 'Unknown Weave', score: 100 }],
+        } as ScanSubclasses,
+      }),
+    );
+
+    // 3. Direct corrupted SQLite rows (malformed object, unknown subclass, unsupported subclass,
+    //    wrong taxonomy, mismatched parent, plain-text scalar)
+    const rawCorrupted: [string, string, unknown][] = [
+      ['bad_object', 'Leather', { nope: true }],
+      ['unknown_subclass', 'Cotton', { taxonomyId: SUB37_TAXONOMY_ID, modelVersion: VERSION, parent: 'Cotton', items: [{ id: 'Cotton/Unknown Weave', name: 'Unknown Weave', score: 100 }] }],
+      ['unsupported_subclass', 'Cotton', { taxonomyId: SUB37_TAXONOMY_ID, modelVersion: VERSION, parent: 'Cotton', items: [{ id: 'Hemp/Hemp Canvas', name: 'Hemp Canvas', score: 100 }] }],
+      ['bad_taxonomy', 'Cotton', { taxonomyId: 'sub99-00000000', modelVersion: VERSION, parent: 'Cotton', items: [{ id: 'Cotton/Cotton Denim', name: 'Cotton Denim', score: 100 }] }],
+      ['mismatched_parent', 'Cotton', { taxonomyId: SUB37_TAXONOMY_ID, modelVersion: VERSION, parent: 'Wool', items: [{ id: 'Wool/Wool Tweed', name: 'Wool Tweed', score: 100 }] }],
+      ['scalar_text', 'Cotton', 'Cotton Denim'],
+    ];
+
+    for (const [id, parent, badSubclasses] of rawCorrupted) {
+      const base = buildScan(id, parent, null, { sellerLabel: parent, capture: sub37Capture });
+      await save(base);
+      mockDb
+        .prepare('UPDATE tblScan SET resultJson = ? WHERE scan_ID = ?')
+        .run(JSON.stringify({ ...base, subclasses: badSubclasses }), id);
+    }
+
+    const allCorruptedIds = ['other_version', 'stripped_sub37', ...rawCorrupted.map(([id]) => id)];
+    for (const id of allCorruptedIds) {
       const item = await preview(id);
-      expect('materialSafety' in item).toBe(false);
-      expect(item.fiberBadgeKind).toBe('not_synthetic');
+      expect(item.materialSafety).toBe('unclear');
+      expect(item.fiberBadgeKind).toBeNull();
+      expect(item.labelStatus).toBeUndefined();
+      expect(item.mislabeling).toBe(false);
+    }
+
+    // Home recent list and stats agree
+    const recent = await getRecentScans(20);
+    for (const id of allCorruptedIds) {
+      const card = recent.find((entry) => entry.id === id);
+      expect(card?.materialSafety).toBe('unclear');
+      expect(card?.fiberBadgeKind).toBeNull();
+      expect(card?.labelStatus).toBeUndefined();
+    }
+    expect(await getScanStats()).toEqual({ total: allCorruptedIds.length, mislabeled: 0, synthetic: 0 });
+  });
+
+  it('preserves valid legacy12 scans with capture metadata and valid confirmed sub37 scans in both modes', async () => {
+    const legacyCapture: ScanCaptureMeta = {
+      captureType: 'live_camera',
+      modelVersion: 'efficientnet-lite0-grayscale-6a47bf37',
+      burstCount: 3,
+      inferenceMs: 15,
+      totalMs: 30,
+      sharpness: 300,
+      sharpnessCheck: 'passed',
+    };
+    const sub37Capture: ScanCaptureMeta = {
+      ...legacyCapture,
+      modelVersion: VERSION,
+    };
+
+    const legacyScan = buildScan('legacy_valid', 'Cotton', null, {
+      sellerLabel: 'Cotton',
+      capture: legacyCapture,
+    });
+    const sub37Cotton = buildScan('sub37_cotton', 'Cotton', ['Cotton/Cotton Denim', 'Cotton/Cotton Twill'], {
+      sellerLabel: 'Cotton',
+      capture: sub37Capture,
+    });
+    const sub37Rayon = buildScan('sub37_rayon', 'Rayon', ['Rayon/Viscose Rayon'], {
+      sellerLabel: 'Rayon',
+      capture: sub37Capture,
+    });
+    const sub37Poly = buildScan('sub37_poly', 'Polyester', ['Polyester/Polyester Chiffon'], {
+      sellerLabel: '100% Silk',
+      capture: sub37Capture,
+    });
+
+    await saveScan(legacyScan, { imageUri: null, createdAt: CREATED_AT, isFavorite: true });
+    await saveScan(sub37Cotton, { imageUri: null, createdAt: CREATED_AT, isFavorite: true });
+    await saveScan(sub37Rayon, { imageUri: null, createdAt: CREATED_AT });
+    await saveScan(sub37Poly, { imageUri: null, createdAt: CREATED_AT });
+
+    for (const enabled of [false, true]) {
+      mockSubclassUi = enabled
+        ? { enabled: true, approvedModelVersion: VERSION }
+        : { enabled: false, approvedModelVersion: null };
+
+      for (const scan of [legacyScan, sub37Cotton, sub37Rayon, sub37Poly]) {
+        expect(resolveResultAdviceGate(scan, mockSubclassUi)).toEqual({ allowed: true });
+        const item = await preview(scan.id);
+        expect('materialSafety' in item).toBe(false);
+      }
+
+      expect((await preview('legacy_valid')).fiberBadgeKind).toBe('not_synthetic');
+      expect((await preview('legacy_valid')).labelStatus).toBe('match');
+      expect((await preview('sub37_cotton')).fiberBadgeKind).toBe('not_synthetic');
+      expect((await preview('sub37_cotton')).labelStatus).toBe('match');
+      expect((await preview('sub37_rayon')).fiberBadgeKind).toBe('not_synthetic');
+      expect((await preview('sub37_poly')).fiberBadgeKind).toBe('likely');
+      expect((await preview('sub37_poly')).labelStatus).toBe('mismatch');
+
+      const favs = await getFavoriteScansPage();
+      expect(favs.items.map((item) => item.id).sort()).toEqual(['legacy_valid', 'sub37_cotton']);
+      expect(await getScanStats()).toEqual({ total: 4, mislabeled: 1, synthetic: 1 });
+    }
+  });
+
+  it('strips reassuring label/fiber pills for unsupported dominant fabrics in both modes', async () => {
+    const unsupported = buildScan('unsupported_1', 'Cotton', null, {
+      dominantFabric: 'Cashmere',
+      compositions: [{ material: 'Cashmere', percentage: 90 }],
+      sellerLabel: 'Cashmere',
+    });
+    await save(unsupported);
+
+    for (const enabled of [false, true]) {
+      mockSubclassUi = enabled
+        ? { enabled: true, approvedModelVersion: VERSION }
+        : { enabled: false, approvedModelVersion: null };
+
+      expect(resolveResultAdviceGate(unsupported, mockSubclassUi)).toEqual(
+        expect.objectContaining({ allowed: false, reason: 'unsupported' }),
+      );
+      const item = await preview('unsupported_1');
+      expect(item.fiberBadgeKind).toBeNull();
+      expect(item.labelStatus).toBeUndefined();
+      expect(item.mislabeling).toBe(false);
     }
   });
 
@@ -205,8 +349,8 @@ describe('History and Home with the subclass switch on (test only)', () => {
     turnOn();
     await save(buildScan('home', 'Leather', ['Leather/Leatherette']));
     const [recent] = await getRecentScans(5);
-    expect(recent.materialSafety).toBe('unclear');
-    expect(recent.fiberBadgeKind).toBeNull();
-    expect((await getScanStats()).synthetic).toBe(0);
+    expect(recent.materialSafety).toBeUndefined();
+    expect(recent.fiberBadgeKind).toBe('likely');
+    expect((await getScanStats()).synthetic).toBe(1);
   });
 });

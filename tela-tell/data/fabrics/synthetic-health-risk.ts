@@ -15,6 +15,7 @@ export type SyntheticHealthRisk = {
   reason: string;
   note: string;
   fibers: SupportedFabric[];
+  displayFiber?: string;
   syntheticPercent: number;
   disclaimer: InfoSection[];
 };
@@ -95,12 +96,37 @@ export function getPredictedSyntheticFibers(
   return syntheticFibers;
 }
 
+export type SyntheticOverride = {
+  label: string;
+  reason: string;
+};
+
 export function getSyntheticHealthRisk(
   dominantFabric: string,
   compositions: CompositionInput[] = [],
+  syntheticOverride?: SyntheticOverride | null,
 ): SyntheticHealthRisk | null {
   const top = resolveFabricAlias(dominantFabric);
-  if (!top || !isSyntheticFiber(top)) {
+  if (!top) {
+    return null;
+  }
+
+  if (syntheticOverride && !isSyntheticFiber(top)) {
+    const level: HealthRiskLevel = 'moderate';
+    const topEntry = compositions.find((item) => resolveFabricAlias(item.material) === top);
+    return {
+      level,
+      label: LEVEL_LABELS[level],
+      reason: syntheticOverride.reason,
+      note: LEVEL_NOTES[level],
+      fibers: [top],
+      displayFiber: syntheticOverride.label,
+      syntheticPercent: Math.min(100, Math.round(topEntry?.percentage ?? 100)),
+      disclaimer: SHEDDING_LIMITS_SECTIONS,
+    };
+  }
+
+  if (!isSyntheticFiber(top)) {
     return null;
   }
 

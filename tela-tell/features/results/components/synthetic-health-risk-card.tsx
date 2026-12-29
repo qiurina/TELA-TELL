@@ -52,7 +52,7 @@ export function SyntheticHealthRiskCard({ risk, onReduceShedding }: SyntheticHea
         <CardLink icon={Info} label="Why it matters & how to reduce it" onPress={onReduceShedding} />
       ) : (
         <View style={styles.matters}>
-          <WhyItMatters fiber={risk.fibers[0]} defaultOpen />
+          <WhyItMatters fiber={risk.displayFiber ?? risk.fibers[0]} defaultOpen />
         </View>
       )}
     </StatusCard>

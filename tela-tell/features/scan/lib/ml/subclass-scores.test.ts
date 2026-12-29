@@ -199,7 +199,7 @@ describe('rollUpToMainFabrics', () => {
         'Cotton/Cotton Twill': 0.2,
         'Wool/Wool Tweed': 0.25,
         'Silk/Satin Silk': 0.15,
-        'Nylon/Nylon Satin Pink': 0.1,
+        'Nylon/Nylon Satin': 0.1,
       }),
     );
     expect(rolled.Cotton).toBeCloseTo(0.5, 12);
@@ -251,7 +251,7 @@ describe('rankMainFabrics and selectMainFabric', () => {
     'Cotton/Cotton Twill': 0.2,
     'Wool/Wool Tweed': 0.25,
     'Silk/Satin Silk': 0.15,
-    'Nylon/Nylon Satin Pink': 0.1,
+    'Nylon/Nylon Satin': 0.1,
   });
 
   it('returns the top 3 in the existing format, as percentages', () => {
@@ -423,8 +423,8 @@ describe('rankSubclasses', () => {
   it('marks every subclass unverified and carries its advice flag', () => {
     const ranked = rankSubclasses(dist({ 'Silk/Synthetic Silk Velvet': 0.5, 'Silk/Charmeuse Silk': 0.3, 'Silk/Jacquard Silk': 0.2 }), 'Silk');
     expect(ranked.map((item) => [item.id, item.verification, item.advice])).toEqual([
-      ['Silk/Synthetic Silk Velvet', 'unverified', 'withhold'],
-      ['Silk/Charmeuse Silk', 'unverified', 'caution'],
+      ['Silk/Synthetic Silk Velvet', 'unverified', 'caveat'],
+      ['Silk/Charmeuse Silk', 'unverified', 'caveat'],
       ['Silk/Jacquard Silk', 'unverified', 'caveat'],
     ]);
   });
@@ -472,43 +472,43 @@ describe('summarizeSubclassScores', () => {
     expect(summary.fiberAdviceWithheld).toBe(false);
   });
 
-  it('withholds fiber advice when Leatherette is on top, even though Leather has one subclass', () => {
+  it('keeps Leatherette under parent Leather with no subclass choice', () => {
     const summary = summarizeSubclassScores(dist({ 'Leather/Leatherette': 0.7, 'Cotton/Cotton Denim': 0.3 }));
     expect(summary.selectedFabric).toBe('Leather');
     expect(summary.hasSubclassChoice).toBe(false);
-    expect(summary.fiberAdviceWithheld).toBe(true);
+    expect(summary.fiberAdviceWithheld).toBe(false);
   });
 
-  it('withholds fiber advice when Synthetic Silk Velvet is the top Silk subclass', () => {
+  it('keeps Synthetic Silk Velvet classified as synthetic when paired with Satin Silk', () => {
     const summary = summarizeSubclassScores(
       dist({ 'Silk/Synthetic Silk Velvet': 0.6, 'Silk/Satin Silk': 0.2, 'Cotton/Cotton Twill': 0.2 }),
     );
     expect(summary.selectedFabric).toBe('Silk');
     expect(summary.subclasses.map((item) => item.withinParentPercent)).toEqual([75, 25]);
-    expect(summary.fiberAdviceWithheld).toBe(true);
+    expect(summary.fiberAdviceWithheld).toBe(false);
   });
 
-  it('withholds fiber advice when Suede Gamusa is on top', () => {
+  it('keeps Suede Gamusa under parent Suede without withholding synthetic classification', () => {
     const summary = summarizeSubclassScores(dist({ 'Suede/Suede Gamusa': 0.9, 'Wool/Wool Felt': 0.1 }));
     expect(summary.selectedFabric).toBe('Suede');
-    expect(summary.fiberAdviceWithheld).toBe(true);
+    expect(summary.fiberAdviceWithheld).toBe(false);
   });
 
-  it('flags the result when a flagged subclass is anywhere in the shown matches, not only on top', () => {
+  it('keeps look-alike weaves non-blocking so full results show with a look-alike note', () => {
     const summary = summarizeSubclassScores(
-      dist({ 'Silk/Jacquard Silk': 0.6, 'Silk/Synthetic Silk Velvet': 0.2, 'Cotton/Cotton Twill': 0.2 }),
+      dist({ 'Silk/Jacquard Silk': 0.6, 'Silk/Satin Silk': 0.2, 'Cotton/Cotton Twill': 0.2 }),
     );
     expect(summary.subclasses[0].advice).toBe('caveat');
-    expect(summary.subclasses[1].advice).toBe('withhold');
-    expect(summary.fiberAdviceWithheld).toBe(true);
+    expect(summary.subclasses[1].advice).toBe('caveat');
+    expect(summary.fiberAdviceWithheld).toBe(false);
   });
 
-  it('flags the result for the middle tier too (Charmeuse on top, no disputed subclass)', () => {
+  it('keeps Charmeuse Silk non-blocking with its weave note', () => {
     const summary = summarizeSubclassScores(
       dist({ 'Silk/Charmeuse Silk': 0.6, 'Silk/Jacquard Silk': 0.2, 'Cotton/Cotton Twill': 0.2 }),
     );
-    expect(summary.subclasses[0].advice).toBe('caution');
-    expect(summary.fiberAdviceWithheld).toBe(true);
+    expect(summary.subclasses[0].advice).toBe('caveat');
+    expect(summary.fiberAdviceWithheld).toBe(false);
   });
 
   it('is unchanged by the caveat flags for the main fabric scores', () => {
@@ -567,11 +567,58 @@ describe('a lone 100% subclass (the other types round to 0%)', () => {
   it('is only the share within Polyester: its share of the whole prediction stays about 85%', () => {
     const [top] = rankSubclasses(scores, 'Polyester');
     expect(top.jointScore).toBeCloseTo(0.85, 6);
+    expect(top.jointPercent).toBe(85);
     expect(summarizeSubclassScores(scores).mainFabrics[0].material).toBe('Polyester');
   });
 
   it('leaves out only the types that round to 0%, so nothing is hidden that would show a number', () => {
     const all = rankSubclasses(scores, 'Polyester', undefined, 10);
     expect(all.map((item) => item.name)).toEqual(['Polyester Taffeta']);
+  });
+});
+
+describe('hierarchicalDisagreement detection', () => {
+  it('is false when the globally top-1 subclass belongs to the top parent fabric', () => {
+    const scores = dist({
+      'Cotton/Cotton Denim': 0.48,
+      'Cotton/Cotton Twill': 0.12,
+      'Wool/Wool Tweed': 0.4,
+    });
+    const summary = summarizeSubclassScores(scores);
+    expect(summary.selectedFabric).toBe('Cotton');
+    expect(summary.hierarchicalDisagreement).toBe(false);
+    expect(summary.subclasses.map((item) => [item.name, item.jointPercent, item.withinParentPercent])).toEqual([
+      ['Cotton Denim', 48, 80],
+      ['Cotton Twill', 12, 20],
+    ]);
+  });
+
+  it('is true when Cotton wins by sum (60% vs 40%) but Viscose Rayon is the single highest subclass', () => {
+    const scores = dist({
+      'Cotton/Cotton Denim': 0.31,
+      'Cotton/Cotton Twill': 0.29,
+      'Rayon/Viscose Rayon': 0.4,
+    });
+    const summary = summarizeSubclassScores(scores);
+    expect(summary.selectedFabric).toBe('Cotton');
+    expect(summary.hierarchicalDisagreement).toBe(true);
+  });
+
+  it('is true even at 80% Cotton (5 x 16%) vs 20% Rayon (60-pt main margin)', () => {
+    const scores = dist({
+      'Cotton/Cotton Corduroy': 0.16,
+      'Cotton/Cotton Denim': 0.16,
+      'Cotton/Cotton Flannel': 0.16,
+      'Cotton/Cotton Gauze': 0.16,
+      'Cotton/Cotton Jersey': 0.16,
+      'Rayon/Viscose Rayon': 0.2,
+    });
+    const summary = summarizeSubclassScores(scores);
+    expect(summary.selectedFabric).toBe('Cotton');
+    expect(summary.mainFabrics).toEqual([
+      { material: 'Cotton', percentage: 80 },
+      { material: 'Rayon', percentage: 20 },
+    ]);
+    expect(summary.hierarchicalDisagreement).toBe(true);
   });
 });

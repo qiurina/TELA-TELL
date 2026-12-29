@@ -4,7 +4,6 @@ import { Modal, Pressable, Text } from 'react-native';
 import { SUPPORTED_FABRICS } from '@/data/fabrics/fabrics';
 import {
   FIBER_PROFILE_EDUCATION,
-  PROFILE_CARE_REMINDER,
   PROFILE_IDENTIFICATION_REMINDER,
   PROFILE_PREDICTION_NOTICE,
   PROFILE_REFERENCE_CAPTION,
@@ -37,10 +36,20 @@ const { act, create } = require('react-test-renderer') as {
 };
 
 jest.mock('expo-image', () => ({ Image: 'ReferenceImage' }));
+jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 jest.mock('@/components/ui/lucide-icons', () => ({
   Camera: () => null,
+  Check: () => null,
+  ChevronLeft: () => null,
+  ChevronRight: () => null,
+  CircleCheck: () => null,
+  Droplets: () => null,
   Layers: () => null,
+  Leaf: () => null,
+  Recycle: () => null,
+  Search: () => null,
   Shirt: () => null,
+  Sparkles: () => null,
   Info: () => null,
   Tag: () => null,
   X: () => null,
@@ -80,14 +89,18 @@ afterEach(async () => {
   renderer = undefined;
 });
 
-it.each(SUPPORTED_FABRICS)('opens %s on Look with photo and touch content, and identification limits behind an (i)', async (fabric) => {
+it.each(SUPPORTED_FABRICS)('opens %s on About, shows Look photo and touch content with limits behind (i), and shows Care guidance', async (fabric) => {
   await act(async () => { renderer = create(<FiberProfileContent profile={getFiberProfile(fabric)} />); });
   const content = FIBER_PROFILE_EDUCATION[fabric];
-  expect(tabs().map((item) => item.props.accessibilityState?.selected)).toEqual([false, true, false]);
+  expect(tabs().map((item) => item.props.accessibilityState?.selected)).toEqual([true, false, false]);
   expect(displayedText()).toEqual(expect.arrayContaining([
-    content.displayName, content.classification.text, content.about.origin.text,
+    content.displayName, content.classification.text, content.about.description.text,
+  ]));
+  expect(displayedText()).not.toContain(PROFILE_PREDICTION_NOTICE);
+  await selectTab('Look');
+  expect(displayedText()).toEqual(expect.arrayContaining([
     'In photos', content.look.photos.text, 'When handled', content.look.handling.text,
-    'Similar appearances', PROFILE_REFERENCE_CAPTION,
+    'Similar appearances',
   ]));
   expect(displayedText().join(' ')).not.toContain(PROFILE_IDENTIFICATION_REMINDER.text);
   await openIdentificationLimits();
@@ -96,26 +109,25 @@ it.each(SUPPORTED_FABRICS)('opens %s on Look with photo and touch content, and i
   const comparisons = renderer!.root.findAll((item) => item.props.accessibilityLabel === content.look.similarAppearances.text);
   expect(comparisons.length).toBeGreaterThan(0);
   expect(comparisons.every((item) => !item.props.onPress)).toBe(true);
-  expect(displayedText()).not.toContain(PROFILE_CARE_REMINDER.text);
-  expect(displayedText()).not.toContain(PROFILE_PREDICTION_NOTICE);
   await selectTab('Care');
   for (const guidance of content.care) {
     expect(displayedText().join(' ')).toContain(guidance.text);
   }
 });
 
-it('switches tabs, keeps evidence out of the screen and leaves operational data unchanged', async () => {
+it('switches tabs, displays backed properties and shedding info, and leaves operational data unchanged', async () => {
   const before = JSON.parse(JSON.stringify(FIBER_PROFILES));
   const content = FIBER_PROFILE_EDUCATION.Spandex;
   await act(async () => { renderer = create(<FiberProfileContent profile={getFiberProfile('Spandex')} />); });
   await selectTab('About');
   expect(displayedText()).toContain(content.about.description.text);
   for (const property of content.about.properties) {
-    expect(displayedText()).not.toContain(property.text);
+    expect(displayedText()).toContain(property.text);
   }
+  expect(displayedText()).toContain('Moderate');
   expect(displayedText()).not.toContain(PROFILE_IDENTIFICATION_REMINDER.text);
   await selectTab('Care');
-  expect(displayedText()).toContain(PROFILE_CARE_REMINDER.text);
+  expect(displayedText()).toContain('Care tips');
   for (const guidance of content.care) {
     expect(displayedText().join(' ')).toContain(guidance.text);
   }
@@ -128,12 +140,27 @@ it('switches tabs, keeps evidence out of the screen and leaves operational data 
   expect(FIBER_PROFILES).toEqual(before);
 });
 
+it('links supported similar-appearance chips when navigation callback is provided', async () => {
+  const onSelect = jest.fn();
+  await act(async () => {
+    renderer = create(<FiberProfileContent profile={getFiberProfile('Cotton')} onSelectSimilarFabric={onSelect} />);
+  });
+  await selectTab('Look');
+  const linenChip = renderer!.root.findAll(
+    (item) => item.props.accessibilityLabel === 'View Linen profile' && typeof item.props.onPress === 'function',
+  )[0];
+  expect(linenChip).toBeDefined();
+  await act(async () => linenChip.props.onPress!());
+  expect(onSelect).toHaveBeenCalledWith('Linen');
+});
+
 it('opens and closes the full reference image with the close button and platform back action', async () => {
   await act(async () => { renderer = create(<FiberProfileContent profile={getFiberProfile('Wool')} />); });
   const enlarge = () => renderer!.root.findAll((item) => item.props.accessibilityLabel === 'Enlarge Wool reference image' && Boolean(item.props.onPress))[0];
   await act(async () => enlarge().props.onPress!());
   expect(renderer!.root.findAllByType(Modal)[0].props.visible).toBe(true);
   expect(renderer!.root.findAllByType('ReferenceImage')).toHaveLength(2);
+  expect(displayedText()).toContain(PROFILE_REFERENCE_CAPTION);
   const close = renderer!.root.findAll((item) => item.props.accessibilityLabel === 'Close reference image' && Boolean(item.props.onPress))[0];
   await act(async () => close.props.onPress!());
   expect(renderer!.root.findAllByType(Modal)[0].props.visible).toBe(false);
@@ -176,17 +203,41 @@ it('makes tabs a direct sticky scroll child and reports the identity visibility 
   await act(async () => scroll.props.onScroll!({ nativeEvent: { contentOffset: { y: 260 } } }));
   expect(onHiddenChange).toHaveBeenCalledTimes(2);
   await selectTab('Care');
-  expect(displayedText()).toContain(PROFILE_CARE_REMINDER.text);
+  expect(displayedText()).toContain('Care tips');
   await act(async () => scroll.props.onScroll!({ nativeEvent: { contentOffset: { y: 0 } } }));
   expect(onHiddenChange).toHaveBeenLastCalledWith(false);
 });
 
-it('marks scan-linked summaries as predicted without requiring a second reference image', async () => {
+it('renders scan-linked summaries cleanly without the inline prediction notice or a second reference image', async () => {
   await act(async () => {
     renderer = create(<FiberProfileContent profile={getFiberProfile('Rayon')} showHero={false} predicted />);
   });
-  expect(displayedText()).toContain(PROFILE_PREDICTION_NOTICE);
+  expect(displayedText()).not.toContain(PROFILE_PREDICTION_NOTICE);
   expect(renderer!.root.findAllByType('ReferenceImage')).toHaveLength(0);
   await selectTab('About');
   expect(displayedText()).toContain(FIBER_PROFILE_EDUCATION.Rayon.about.description.text);
+});
+
+it('groups mixed Silk types into clean sections and tucks caveat details behind (i)', async () => {
+  await act(async () => {
+    renderer = create(<FiberProfileContent profile={getFiberProfile('Silk')} />);
+  });
+  await selectTab('About');
+  const texts = displayedText();
+  expect(texts).toEqual(expect.arrayContaining([
+    'NATURAL',
+    'CAN BE SYNTHETIC LOOK-ALIKE',
+    'SYNTHETIC',
+    'Jacquard Silk',
+    'Satin Silk',
+    'Synthetic Silk Velvet',
+  ]));
+  expect(texts.join(' ')).not.toContain('Satin is a weave');
+
+  const infoBtn = renderer!.root.findAll(
+    (item) => item.props.accessibilityLabel === 'About scanned types' && typeof item.props.onPress === 'function',
+  )[0];
+  expect(infoBtn).toBeDefined();
+  await act(async () => infoBtn.props.onPress!());
+  expect(displayedText().join(' ')).toContain('Satin is a weave');
 });

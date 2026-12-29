@@ -91,11 +91,53 @@ describe('saved scans and the subclass card', () => {
       isUnsure: false,
     });
     expect(card?.parent).toBe('Cotton');
+    expect(card?.usesJointScores).toBe(true);
     expect(card?.rows.map((row) => [row.name, row.percent])).toEqual([
-      ['Cotton Denim', 60],
-      ['Cotton Twill', 30],
-      ['Cotton Jersey', 10],
+      ['Cotton Denim', 48],
+      ['Cotton Twill', 24],
+      ['Cotton Jersey', 8],
     ]);
+  });
+
+  it('prevents +40 pp conditional inflation on a 60% Cotton / 40% Wool scan', async () => {
+    await saveScan(
+      scanFromModel('cotton_60', { 'Cotton/Cotton Denim': 0.6, 'Wool/Wool Tweed': 0.4 }),
+      { imageUri: null },
+    );
+    const loaded = await getScanById('cotton_60');
+    const card = buildSubclassCardModel({
+      ...ON,
+      dominantFabric: loaded!.dominantFabric,
+      subclasses: loaded!.subclasses,
+      isUnsure: false,
+    });
+    expect(loaded?.confidence).toBe(60);
+    expect(card?.rows).toEqual([
+      { id: 'Cotton/Cotton Denim', name: 'Cotton Denim', percent: 60, flag: null },
+    ]);
+  });
+
+  it('persists hierarchicalDisagreement and hides the subclass card on an 80% Cotton / 20% Rayon split', async () => {
+    await saveScan(
+      scanFromModel('disagree_1', {
+        'Cotton/Cotton Corduroy': 0.16,
+        'Cotton/Cotton Denim': 0.16,
+        'Cotton/Cotton Flannel': 0.16,
+        'Cotton/Cotton Gauze': 0.16,
+        'Cotton/Cotton Jersey': 0.16,
+        'Rayon/Viscose Rayon': 0.2,
+      }),
+      { imageUri: null },
+    );
+    const loaded = await getScanById('disagree_1');
+    expect(loaded?.subclasses?.hierarchicalDisagreement).toBe(true);
+    const card = buildSubclassCardModel({
+      ...ON,
+      dominantFabric: loaded!.dominantFabric,
+      subclasses: loaded!.subclasses,
+      isUnsure: false,
+    });
+    expect(card).toBeNull();
   });
 
   it('keeps the saved main-fabric result to the 12 main classes', async () => {
@@ -146,15 +188,16 @@ describe('saved scans and the subclass card', () => {
     ).toBeNull();
   });
 
-  it('withholds advice for a saved Leatherette scan instead of showing leather information', async () => {
+  it('classifies a saved Leatherette scan as Synthetic instead of showing natural animal-leather information', async () => {
     await saveScan(scanFromModel('leather_1', { 'Leather/Leatherette': 0.9, 'Cotton/Cotton Denim': 0.1 }), { imageUri: null });
     const loaded = await getScanById('leather_1');
     expect(loaded?.dominantFabric).toBe('Leather');
     const card = buildSubclassCardModel({ ...ON, dominantFabric: loaded!.dominantFabric, subclasses: loaded!.subclasses, isUnsure: false });
-    expect(card?.adviceWithheld).toBe(true);
-    expect(card?.rows[0].flag).toBe('unclear');
+    expect(card?.adviceWithheld).toBe(false);
+    expect(card?.rows[0].flag).toBe('synthetic');
     expect(card?.rows[0].percent).toBeNull();
     expect(card?.singleType).toBe(true);
-    expect(card?.safety).toBe('unclear');
+    expect(card?.safety).toBe('none');
+    expect(card?.syntheticMaterial?.label).toBe('Leatherette');
   });
 });

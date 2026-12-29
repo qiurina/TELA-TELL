@@ -11,12 +11,14 @@ export function SustainabilityCard({ fiber, onEcoTips }: { fiber: SupportedFabri
   const subject = fiber === 'Spandex' ? 'clothes with spandex' : fiber.toLowerCase();
 
   return (
-    <StatusCard icon={Leaf} tone="good" title={`Sustainable choices for ${subject}`}>
-      <Text style={Type.body}>
-        <Text style={Type.lead}>Keep it in use: </Text>
-        {ECO_GUIDE[fiber].reuse}
-      </Text>
-      <CardLink icon={Leaf} label="More sustainable choices" onPress={onEcoTips} />
+    <StatusCard
+      icon={Leaf}
+      tone="good"
+      title={`Eco tips for ${subject}`}
+      gradientColors={['#F1FBF5', '#FFFFFF']}
+      borderColor="#D5EDE0">
+      <Text style={Type.body}>{ECO_GUIDE[fiber].reuse}</Text>
+      <CardLink label="See all eco tips" onPress={onEcoTips} />
     </StatusCard>
   );
 }

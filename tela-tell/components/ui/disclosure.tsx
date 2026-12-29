@@ -8,10 +8,12 @@ import { Type } from '@/constants/typography';
 
 export function Disclosure({
   title,
+  subtitle,
   children,
   defaultOpen = false,
 }: {
   title: string;
+  subtitle?: string;
   children: ReactNode;
   defaultOpen?: boolean;
 }) {
@@ -24,9 +26,17 @@ export function Disclosure({
         onPress={() => setOpen((value) => !value)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${title}, ${open ? 'hide' : 'show'}`}>
+        accessibilityLabel={`${title}, ${open ? 'hide' : 'show'}`}
+        accessibilityHint={subtitle}>
         <Info size={16} color={BrandColors.primaryDark} strokeWidth={2.25} />
-        <Text style={[Type.lead, styles.title]}>{title}</Text>
+        {subtitle ? (
+          <View style={styles.title}>
+            <Text style={Type.lead}>{title}</Text>
+            <Text style={styles.subtitle}>{subtitle}</Text>
+          </View>
+        ) : (
+          <Text style={[Type.lead, styles.title]}>{title}</Text>
+        )}
         <Text style={styles.toggle}>{open ? 'Hide' : 'Show'}</Text>
         <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
           <ChevronRight size={16} color={BrandColors.primaryDark} strokeWidth={2.25} />
@@ -52,6 +62,14 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+  },
+  subtitle: {
+    marginTop: 2,
+    marginBottom: 3,
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: BrandColors.textMuted,
   },
   toggle: {
     fontFamily: Fonts.medium,

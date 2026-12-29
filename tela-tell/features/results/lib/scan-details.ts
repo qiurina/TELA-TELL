@@ -110,6 +110,17 @@ export function describeScanDetails(capture: ScanCaptureMeta | null | undefined)
         value: perPhoto && perPhoto.length > 0 ? perPhoto.map(formatReading).join(' / ') : NOT_RECORDED,
       },
       ...lightingTechnicalRows(capture.lighting),
+      ...(capture.zoomFactor !== undefined
+        ? [{ label: 'Zoom', value: `${capture.zoomFactor.toFixed(1)}×` }]
+        : []),
+      ...(capture.eligibility
+        ? [
+            {
+              label: 'Material check',
+              value: `${capture.eligibility.route} (${capture.eligibility.inferenceMs} ms)`,
+            },
+          ]
+        : []),
       { label: 'Time in the model', value: `${capture.inferenceMs} ms` },
       { label: 'Total analysis time', value: `${capture.totalMs} ms` },
       { label: 'Model version', value: capture.modelVersion },

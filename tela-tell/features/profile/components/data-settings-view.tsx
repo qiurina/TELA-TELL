@@ -22,6 +22,7 @@ import {
   ProfilePreferenceRow,
 } from '@/features/profile/components/profile-preference-row';
 import {
+  exportScansCsv,
   exportUserData,
   importScans,
   pickAndParseExportFile,
@@ -97,6 +98,7 @@ export function DataSettingsView() {
   const [isEmptyingTrash, setIsEmptyingTrash] = useState(false);
   const [showSpaceInfo, setShowSpaceInfo] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isSavingImportedPreferences, setIsSavingImportedPreferences] = useState(false);
   const [importPreferencesError, setImportPreferencesError] = useState<string | null>(null);
@@ -208,6 +210,26 @@ export function DataSettingsView() {
     } finally {
       endDataOperation();
       setIsExporting(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    if (backupBusy.current || pendingImport) {
+      return;
+    }
+
+    beginDataOperation();
+    setIsExportingCsv(true);
+    try {
+      await exportScansCsv();
+    } catch (error) {
+      showAlert(
+        'Could not export CSV summary',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      endDataOperation();
+      setIsExportingCsv(false);
     }
   };
 
@@ -394,6 +416,12 @@ export function DataSettingsView() {
             value={isExporting ? 'Preparing export...' : 'Includes photos'}
             icon={<Share2 size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
             onPress={() => void handleExportData()}
+          />
+          <ProfilePreferenceRow
+            title="Export CSV Summary"
+            value={isExportingCsv ? 'Preparing CSV...' : 'Spreadsheet summary · no photos'}
+            icon={<Share2 size={18} color={BrandColors.primaryDark} strokeWidth={2.25} />}
+            onPress={() => void handleExportCsv()}
           />
           <ProfilePreferenceRow
             title="Import My Data"

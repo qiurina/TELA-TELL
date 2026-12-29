@@ -7,7 +7,12 @@ import {
   deleteAllScans, getDeletedScanCount, getScanPhotoUris, getScanStats,
   permanentlyDeleteAllDeletedScans,
 } from '@/db/scans';
-import { exportUserData, importScans, pickAndParseExportFile } from '@/features/profile/lib/data-export';
+import {
+  exportScansCsv,
+  exportUserData,
+  importScans,
+  pickAndParseExportFile,
+} from '@/features/profile/lib/data-export';
 import { ImportScansError } from '@/features/profile/lib/import-report';
 import { clearTemporaryFiles, getFilesSize, getScanPhotoStorage } from '@/features/profile/lib/storage-usage';
 import { getUserPreferences, setUserPreferences, type UserPreferences } from '@/features/profile/lib/user-preferences';
@@ -47,7 +52,7 @@ jest.mock('@/db/scans', () => ({
 }));
 jest.mock('@/db/preferences', () => ({ getPreferences: jest.fn(), savePreferences: jest.fn() }));
 jest.mock('@/features/profile/lib/data-export', () => ({
-  exportUserData: jest.fn(), importScans: jest.fn(), pickAndParseExportFile: jest.fn(),
+  exportScansCsv: jest.fn(), exportUserData: jest.fn(), importScans: jest.fn(), pickAndParseExportFile: jest.fn(),
 }));
 jest.mock('@/features/profile/lib/storage-usage', () => ({
   ...jest.requireActual('@/features/profile/lib/storage-usage'),
@@ -84,6 +89,7 @@ beforeEach(() => {
   (permanentlyDeleteAllDeletedScans as jest.Mock).mockResolvedValue(1);
   (deleteAllScans as jest.Mock).mockResolvedValue(undefined);
   (clearTemporaryFiles as jest.Mock).mockResolvedValue(0);
+  (exportScansCsv as jest.Mock).mockResolvedValue(undefined);
   (exportUserData as jest.Mock).mockResolvedValue(undefined);
   (pickAndParseExportFile as jest.Mock).mockResolvedValue({ scans: [], favoriteScanIds: [] });
   (importScans as jest.Mock).mockResolvedValue({ imported: 1, total: 1, missingPhotoIds: [] });
@@ -254,4 +260,10 @@ it('clears preferences after a successful reset save', async () => {
   expect(savePreferences).toHaveBeenCalledWith(EMPTY_PREFERENCES);
   expect(getUserPreferences()).toEqual(EMPTY_PREFERENCES);
   expect(showAlert).toHaveBeenCalledWith('Data reset', expect.any(String), 'success');
+});
+
+it('exports a CSV summary when Export CSV Summary is pressed', async () => {
+  await mount();
+  await press('Export CSV Summary');
+  expect(exportScansCsv).toHaveBeenCalledTimes(1);
 });

@@ -9,7 +9,7 @@ unverified. The original 12-output Model 2 (`../fabric_classifier.tflite`) is un
 | `sub37_v1_f32.tflite` | The model. 13,616,684 bytes, SHA-256 `2af94c56…c28c5d`. Float32, built-in ops only. |
 | `sub37_v1_f32.metadata.json` | Hashes and the input/output contract written at export. |
 | `sub37_v1_f32.labels_sub37.json` | The 37 subclasses and their 12 main fabrics. Same bytes as `labels_sub37.json`. |
-| `labels_sub37.json` | The label file the app reads (`features/scan/lib/ml/taxonomy.ts`), SHA-256 `f8afc42e…b506f`. |
+| `labels_sub37.json` | The label file the app reads (`features/scan/lib/ml/taxonomy.ts`), SHA-256 `68d19cef…ed054`. |
 
 - Input `[1,224,224,3]` float32, **raw RGB 0-255** (rescaling is inside the model; dividing by 255 breaks it).
 - Output `[1,37]` float32 softmax, in the order of `subclasses` in the labels file (alphabetical). The app sums each
